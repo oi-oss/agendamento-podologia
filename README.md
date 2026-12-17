@@ -35,14 +35,14 @@ Next.js 16 (Vercel) + Supabase Postgres e Auth (região São Paulo) + Google Age
 - Limite de 5 tentativas de login a cada 15 minutos (cliente e admin).
 - O texto do termo é um ponto de partida. Precisa de revisão jurídica antes de abrir para as clientes.
 
-## Rodar local
+## Rodar local (um comando)
+Precisa de Node 20+ e Docker Desktop aberto.
 ```bash
-npm install
-npx supabase start -x realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-cp .env.example .env.local   # preencha com os valores que o supabase start mostrar
-npm run dev
+npm run local        # sobe banco, login, cria conta de teste e abre o site em http://localhost:3000
+npm run local:stop   # desliga o banco depois do Ctrl+C
 ```
-Crie a admin local: `curl -X POST http://127.0.0.1:54321/auth/v1/admin/users -H "apikey: <SECRET_KEY>" -H "Authorization: Bearer <SECRET_KEY>" -H "Content-Type: application/json" -d '{"email":"podologa@exemplo.com","password":"...","email_confirm":true}'`
+Painel: `http://localhost:3000/admin` com `podologa@exemplo.com` / `senha-teste-123`.
+O script mostra também o endereço para abrir no celular, na mesma rede Wi-Fi.
 
 ## Preview rápido (sem Google Agenda)
 1. Supabase: novo projeto, região São Paulo. SQL Editor › New query › colar `supabase/setup.sql` › Run.

@@ -22,7 +22,7 @@ async function setCookie(name: string, data: object, ttl: number) {
   const sealed = await sealData(data, { password: password(), ttl });
   (await cookies()).set(name, sealed, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: ttl,
