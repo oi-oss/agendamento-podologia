@@ -3,7 +3,7 @@
 
 update public.settings set
   studio_name = 'Estúdio de Podologia',
-  professional_name = 'Podóloga',
+  professional_name = 'Nome da Podóloga',
   address = 'Rua Exemplo, 123, sala 4, São Paulo, SP',
   whatsapp = '5511900000000',
   slot_step_min = 30,

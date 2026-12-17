@@ -9,7 +9,7 @@ export default async function Home() {
     <div>
       <h1 className="text-[1.85rem] font-bold leading-tight tracking-tight">Agende seu horário de podologia</h1>
       <p className="mt-2 text-lg text-muted">
-        Com {s.professional_name}. Escolha o serviço, o dia e o horário. Leva menos de 2 minutos.
+        Escolha o serviço, o dia e o horário. Leva menos de 2 minutos.
       </p>
       <Link href="/agendar" className={`${btn.primary} mt-5 w-full text-lg`}>
         Agendar agora

@@ -44,6 +44,11 @@ npm run dev
 ```
 Crie a admin local: `curl -X POST http://127.0.0.1:54321/auth/v1/admin/users -H "apikey: <SECRET_KEY>" -H "Authorization: Bearer <SECRET_KEY>" -H "Content-Type: application/json" -d '{"email":"podologa@exemplo.com","password":"...","email_confirm":true}'`
 
+## Preview rápido (sem Google Agenda)
+1. Supabase: novo projeto, região São Paulo. SQL Editor › New query › colar `supabase/setup.sql` › Run.
+2. Supabase: Authentication › Users › Add user (marcar Auto Confirm). Authentication › Sign In: desligar novos cadastros.
+3. Vercel: Add New › Project › importar este repositório › colar as variáveis (`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `ADMIN_EMAILS`, `SESSION_SECRET`, `DATA_ENCRYPTION_KEY`) › Deploy.
+
 ## Publicar (precisa do sim do Bruno)
 1. **Supabase**: criar projeto na região *South America (São Paulo)*. Em Authentication › Sign In, desligar "Allow new users to sign up". Rodar `npx supabase link` e `npx supabase db push` (e o `seed.sql` no SQL Editor, se quiser os exemplos). Criar a usuária da podóloga em Authentication › Users.
 2. **Vercel**: importar o repositório, colar as variáveis do `.env.example`. `vercel.json` já fixa a região `gru1` (São Paulo) e um cron diário que reenvia ao Google o que tiver falhado.
