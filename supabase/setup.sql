@@ -176,7 +176,7 @@ alter table public.appointments add column items jsonb not null default '[]'::js
 update public.settings set
   studio_name = 'Paula Tomé Manicure & Podologia',
   professional_name = 'Paula Tomé',
-  address = '',
+  address = 'Rua Claudeli, 260',
   whatsapp = '5511968524596',
   slot_step_min = 30,
   min_notice_hours = 2,
@@ -197,9 +197,8 @@ insert into public.services (name, description, duration_min, price_cents, kind,
   ('Tratamento de alta frequência', 'Para micose e verruga plantar.', 10, 1500, 'podologia', true, 11),
   ('Jato de plasma para micose', 'Aplicação no local da micose.', 5, 2500, 'podologia', true, 12);
 
--- Terça a sexta: 9h–12h e 13h–18h. Sábado: 9h–13h. (exemplo, ajuste no painel)
+-- Terça a sábado: 9h30–18h30, almoço travado das 12h às 12h30 (ajuste no painel)
 insert into public.working_hours (weekday, start_time, end_time)
 select d, t.s, t.e
-from unnest(array[2,3,4,5]) as d,
-     (values ('09:00'::time, '12:00'::time), ('13:00'::time, '18:00'::time)) as t(s, e);
-insert into public.working_hours (weekday, start_time, end_time) values (6, '09:00', '13:00');
+from unnest(array[2,3,4,5,6]) as d,
+     (values ('09:30'::time, '12:00'::time), ('12:30'::time, '18:30'::time)) as t(s, e);
