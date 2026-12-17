@@ -1,0 +1,71 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { cancelMyAppointment, saveAnamnese } from "@/app/actions/cliente";
+import { AnamneseForm } from "./AnamneseForm";
+import type { AnamneseData } from "@/content/anamnese";
+import { btn, ErrorBox } from "./ui";
+
+export function CancelMine({ id, label }: { id: string; label: string }) {
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  if (!confirm)
+    return (
+      <button type="button" className={btn.small} onClick={() => setConfirm(true)}>
+        Cancelar
+      </button>
+    );
+  return (
+    <div className="mt-3 w-full space-y-2 rounded-xl bg-alert-soft p-3">
+      <p className="text-[0.95rem] font-semibold">Cancelar {label}?</p>
+      <ErrorBox>{error}</ErrorBox>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={btn.danger}
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const r = await cancelMyAppointment(id);
+              if (!r.ok) return setError(r.error);
+              router.refresh();
+            })
+          }
+        >
+          {pending ? "Cancelando…" : "Sim, cancelar"}
+        </button>
+        <button type="button" className={btn.ghost} onClick={() => setConfirm(false)}>
+          Manter
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function MyAnamneseForm({ initial }: { initial: AnamneseData | null }) {
+  const router = useRouter();
+  const [saved, setSaved] = useState(false);
+  if (saved)
+    return (
+      <div className="rounded-[var(--radius-card)] border border-brand/30 bg-brand-soft p-5">
+        <p className="font-semibold">Ficha atualizada. A podóloga vai revisar antes do seu próximo horário.</p>
+        <button type="button" className={`${btn.primary} mt-4 w-full`} onClick={() => router.push("/minha-conta")}>
+          Voltar para meus horários
+        </button>
+      </div>
+    );
+  return (
+    <AnamneseForm
+      initial={initial}
+      submitLabel="Salvar ficha"
+      onSubmit={async (d) => {
+        const r = await saveAnamnese(d);
+        if (r.ok) setSaved(true);
+        return r;
+      }}
+    />
+  );
+}
