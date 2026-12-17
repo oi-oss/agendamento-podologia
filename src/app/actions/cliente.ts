@@ -62,14 +62,14 @@ export async function checkPhone(phoneRaw: string): Promise<Result<{ exists: boo
 /** Login com WhatsApp + código de 4 dígitos. */
 export async function loginClient(phoneRaw: string, pin: string): Promise<Result> {
   const phone = normalizePhone(phoneRaw);
-  if (!phone || !PIN_RE.test(pin)) return { ok: false, error: "WhatsApp ou código inválido." };
+  if (!phone || !PIN_RE.test(pin)) return { ok: false, error: "WhatsApp ou senha inválida." };
   const key = `cli:${phone}`;
   if (await tooManyAttempts(key))
     return { ok: false, error: "Muitas tentativas. Espere 15 minutos ou fale com o estúdio pelo WhatsApp." };
   const [c] = await sql<{ id: string; pin_hash: string | null }[]>`select id, pin_hash from clients where phone = ${phone}`;
   const ok = c ? await verifyPin(pin, c.pin_hash) : false;
   await recordAttempt(key, ok);
-  if (!c || !ok) return { ok: false, error: "Código incorreto. Esqueceu? Fale com o estúdio pelo WhatsApp." };
+  if (!c || !ok) return { ok: false, error: "Senha incorreta. Esqueceu? Peça uma nova ao estúdio pelo WhatsApp." };
   await startClientSession(c.id);
   return { ok: true };
 }
@@ -82,7 +82,7 @@ export async function registerClient(input: { name: string; phone: string; pin: 
   const fields: Record<string, string> = {};
   if (name.length < 3 || !name.includes(" ")) fields.name = "Escreva nome e sobrenome.";
   if (!phone) fields.phone = "Confira o número com DDD.";
-  if (!PIN_RE.test(input.pin)) fields.pin = "O código precisa ter 4 números.";
+  if (!PIN_RE.test(input.pin)) fields.pin = "A senha precisa ter 4 números.";
   if (Object.keys(fields).length) return { ok: false, error: "Confira os campos.", fields };
 
   const key = `reg:${phone}`;
@@ -93,7 +93,7 @@ export async function registerClient(input: { name: string; phone: string; pin: 
   let id: string;
   if (existing?.pin_hash) {
     await recordAttempt(key, false);
-    return { ok: false, error: "Este WhatsApp já tem cadastro. Entre com seu código." };
+    return { ok: false, error: "Este WhatsApp já tem cadastro. Entre com sua senha." };
   } else if (existing) {
     // cadastro criado pela profissional: a cliente define o próprio código; mantém o nome que ela digitou
     await sql`update clients set pin_hash = ${pinHash}, name = ${name}, updated_at = now() where id = ${existing.id}`;

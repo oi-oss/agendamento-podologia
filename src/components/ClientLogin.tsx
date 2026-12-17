@@ -49,7 +49,7 @@ export function ClientLogin({ whatsapp }: { whatsapp: string }) {
       </div>
       <div>
         <label className={label} htmlFor="pin">
-          Código de 4 números
+          Senha de 4 números
         </label>
         <input
           id="pin"
@@ -67,9 +67,9 @@ export function ClientLogin({ whatsapp }: { whatsapp: string }) {
         {pending ? "Entrando…" : "Entrar"}
       </button>
       <p className="text-center text-[0.95rem] text-muted">
-        Esqueceu o código?{" "}
-        <a className="text-accent underline decoration-1 underline-offset-4" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent("Olá! Esqueci meu código do app de agendamento.")}`} target="_blank" rel="noreferrer">
-          Peça um novo pelo WhatsApp
+        Esqueceu a senha?{" "}
+        <a className="text-accent underline decoration-1 underline-offset-4" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent("Olá! Esqueci minha senha do app de agendamento.")}`} target="_blank" rel="noreferrer">
+          Peça uma nova pelo WhatsApp
         </a>
       </p>
       <p className="text-center text-[0.95rem] text-muted">

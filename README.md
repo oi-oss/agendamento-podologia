@@ -7,14 +7,14 @@ Next.js 16 (Vercel) + Supabase Postgres e Auth (região São Paulo) + Google Age
 
 **Cliente** (celular primeiro)
 - Página inicial com serviços e preços.
-- Agendamento em 4 passos: serviço → dia e horário (só os livres) → nome, WhatsApp e código de 4 números → confirmar.
+- Agendamento em 4 passos: serviço → dia e horário (só os livres) → nome, WhatsApp e senha de 4 números → confirmar.
 - Primeira vez: termo de consentimento obrigatório (aceite registrado com data, hora, IP, navegador, versão e hash do texto) e depois a ficha de anamnese. Sem as duas coisas o servidor recusa o agendamento.
 - "Meus horários": próximos, histórico, cancelar (até X horas antes), atualizar ficha, sair.
 
 **Podóloga** (`/admin`, login por e-mail e senha no Supabase Auth)
 - Agenda do dia com alertas de saúde em vermelho em cada horário, selo de "primeira vez" e "ficha para revisar".
 - Marcar atendida / faltou, cancelar com motivo, bloquear horário (ou o dia inteiro), encaixar cliente.
-- Clientes: busca por nome (sem acento) ou WhatsApp, cadastro, ficha com histórico de versões, revisão com notas, anotação por atendimento, gerar novo código de acesso, excluir todos os dados (pedido LGPD).
+- Clientes: busca por nome (sem acento) ou WhatsApp, cadastro, ficha com histórico de versões, revisão com notas, anotação por atendimento, gerar senha nova, excluir todos os dados (pedido LGPD).
 - Ajustes: serviços, preços e durações, horário de atendimento por dia, regras da agenda, dados do estúdio, teste do Google Agenda.
 
 ## Onde editar

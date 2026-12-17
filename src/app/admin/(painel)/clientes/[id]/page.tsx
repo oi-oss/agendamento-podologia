@@ -47,7 +47,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
         </a>
         <p className="mt-1 text-sm text-muted">
           Cliente desde {fmtDateShort(c.created_at)} · {done} {done === 1 ? "atendimento" : "atendimentos"}
-          {!c.has_pin ? " · ainda sem código de acesso" : ""}
+          {!c.has_pin ? " · ainda sem senha" : ""}
         </p>
         {alerts.length ? (
           <div className="mt-3">

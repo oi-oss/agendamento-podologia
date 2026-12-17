@@ -495,8 +495,8 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
       </h1>
       <p className="mt-1 mb-5 text-muted">
         {mode === "phone" && "Usamos seu WhatsApp para confirmar e lembrar do horário."}
-        {mode === "login" && "Digite o código de 4 números que você criou no primeiro agendamento."}
-        {mode === "register" && "Crie um código de 4 números. Ele protege sua ficha de saúde e serve para ver ou cancelar horários."}
+        {mode === "login" && "Digite a senha de 4 números que você criou no primeiro agendamento."}
+        {mode === "register" && "Só na primeira vez. Nas próximas, é só WhatsApp e senha."}
       </p>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div>
@@ -542,7 +542,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
         {mode !== "phone" ? (
           <div>
             <label className={label} htmlFor="pin">
-              {mode === "login" ? "Seu código" : "Crie um código de 4 números"}
+              {mode === "login" ? "Sua senha de 4 números" : "Crie uma senha de 4 números"}
             </label>
             <input
               id="pin"
@@ -556,7 +556,17 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
               aria-invalid={Boolean(fields.pin)}
             />
             {fields.pin ? <p className="mt-1 text-sm font-medium text-alert">{fields.pin}</p> : null}
-            {mode === "register" ? <p className="mt-1.5 text-sm text-muted">Anote ou escolha um fácil de lembrar.</p> : null}
+            {mode === "register" ? (
+              <div className="mt-3 rounded-lg border border-line bg-brand-soft/60 px-4 py-3 text-[0.95rem] leading-snug">
+                <p className="font-medium">Para que serve a senha</p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted">
+                  <li>Só você abre sua ficha de saúde, mesmo que alguém saiba seu WhatsApp.</li>
+                  <li>Com ela você vê, marca e cancela seus horários.</li>
+                  <li>Na próxima vez você agenda em segundos, sem preencher nada de novo.</li>
+                </ul>
+                <p className="mt-2 text-muted">Escolha 4 números fáceis de lembrar. Se esquecer, o estúdio manda uma nova pelo WhatsApp.</p>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

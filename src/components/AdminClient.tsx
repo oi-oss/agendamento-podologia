@@ -127,13 +127,13 @@ export function ResetPin({ id, phone, name }: { id: string; phone: string; name:
     return (
       <div className="w-full rounded-lg border border-line bg-brand-soft p-3">
         <p>
-          Código novo: <strong className="text-xl tracking-widest">{pin}</strong>
+          Senha nova: <strong className="text-xl tracking-widest">{pin}</strong>
         </p>
         <a
           className={`${btn.small} mt-2`}
           target="_blank"
           rel="noreferrer"
-          href={`https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${name.split(" ")[0]}! Seu novo código para o app de agendamento é ${pin}.`)}`}
+          href={`https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${name.split(" ")[0]}! Sua nova senha do app de agendamento é ${pin}.`)}`}
         >
           Enviar pelo WhatsApp
         </a>
@@ -151,7 +151,7 @@ export function ResetPin({ id, phone, name }: { id: string; phone: string; name:
         })
       }
     >
-      {pending ? "Gerando…" : "Gerar código de acesso"}
+      {pending ? "Gerando…" : "Gerar senha nova"}
     </button>
   );
 }
