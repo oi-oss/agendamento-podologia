@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cancelMyAppointment, saveAnamnese } from "@/app/actions/cliente";
 import { AnamneseForm } from "./AnamneseForm";
-import type { AnamneseData } from "@/content/anamnese";
+import type { AnamneseData, Level } from "@/content/anamnese";
 import { btn, ErrorBox } from "./ui";
 
 export function CancelMine({ id, label }: { id: string; label: string }) {
@@ -19,8 +19,8 @@ export function CancelMine({ id, label }: { id: string; label: string }) {
       </button>
     );
   return (
-    <div className="mt-3 w-full space-y-2 rounded-xl bg-alert-soft p-3">
-      <p className="text-[0.95rem] font-semibold">Cancelar {label}?</p>
+    <div className="mt-3 w-full space-y-2 rounded-lg bg-alert-soft p-3">
+      <p className="text-[0.95rem] font-medium">Cancelar {label}?</p>
       <ErrorBox>{error}</ErrorBox>
       <div className="flex gap-2">
         <button
@@ -45,13 +45,13 @@ export function CancelMine({ id, label }: { id: string; label: string }) {
   );
 }
 
-export function MyAnamneseForm({ initial }: { initial: AnamneseData | null }) {
+export function MyAnamneseForm({ initial, level }: { initial: AnamneseData | null; level: Level }) {
   const router = useRouter();
   const [saved, setSaved] = useState(false);
   if (saved)
     return (
-      <div className="rounded-[var(--radius-card)] border border-brand/30 bg-brand-soft p-5">
-        <p className="font-semibold">Ficha atualizada. A podóloga vai revisar antes do seu próximo horário.</p>
+      <div className="rounded-[var(--radius-card)] border border-line bg-brand-soft p-5">
+        <p className="font-medium">Ficha atualizada. Ela será revisada antes do seu próximo horário.</p>
         <button type="button" className={`${btn.primary} mt-4 w-full`} onClick={() => router.push("/minha-conta")}>
           Voltar para meus horários
         </button>
@@ -59,10 +59,11 @@ export function MyAnamneseForm({ initial }: { initial: AnamneseData | null }) {
     );
   return (
     <AnamneseForm
+      level={level}
       initial={initial}
       submitLabel="Salvar ficha"
       onSubmit={async (d) => {
-        const r = await saveAnamnese(d);
+        const r = await saveAnamnese(d, level);
         if (r.ok) setSaved(true);
         return r;
       }}

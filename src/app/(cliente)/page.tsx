@@ -5,37 +5,53 @@ import { btn } from "@/components/ui";
 
 export default async function Home() {
   const [s, services] = await Promise.all([getSettings(), listServices()]);
+  const mains = services.filter((x) => !x.is_addon);
+  const extras = services.filter((x) => x.is_addon);
   return (
     <div>
-      <h1 className="text-[1.85rem] font-bold leading-tight tracking-tight">Agende seu horário de podologia</h1>
-      <p className="mt-2 text-lg text-muted">
-        Escolha o serviço, o dia e o horário. Leva menos de 2 minutos.
-      </p>
-      <Link href="/agendar" className={`${btn.primary} mt-5 w-full text-lg`}>
+      <h1 className="font-serif text-[2.7rem] leading-[1.02]">Agende seu horário</h1>
+      <p className="mt-3 text-lg text-muted">Manicure e podologia com {s.professional_name}. Escolha o serviço, o dia e o horário em menos de 2 minutos.</p>
+      <Link href="/agendar" className={`${btn.primary} mt-6 w-full`}>
         Agendar agora
       </Link>
 
-      <h2 className="mt-9 mb-3 text-lg font-bold">Serviços e valores</h2>
-      <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
-        {services.map((sv) => (
+      <h2 className="mt-10 font-serif text-[1.7rem]">Serviços</h2>
+      <ul className="mt-2 divide-y divide-line border-y border-line">
+        {mains.map((sv) => (
           <li key={sv.id}>
-            <Link href={`/agendar?servico=${sv.id}`} className="flex items-center gap-3 px-4 py-4 hover:bg-brand-soft/40">
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold leading-snug">{sv.name}</p>
-                <p className="text-sm text-muted">{duration(sv.duration_min)}</p>
-              </div>
-              <span className="font-bold text-brand">{brl(sv.price_cents)}</span>
-              <span aria-hidden className="text-muted">›</span>
+            <Link href={`/agendar?servico=${sv.id}`} className="flex items-baseline gap-3 py-4">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{sv.name}</span>
+                <span className="text-sm text-muted">{duration(sv.duration_min)}</span>
+              </span>
+              <span className="text-accent">{brl(sv.price_cents)}</span>
             </Link>
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-center text-[0.95rem] text-muted">
+      {extras.length ? (
+        <>
+          <h3 className="mt-7 text-sm font-medium tracking-wide text-muted">Adicionais, no mesmo horário</h3>
+          <ul className="mt-1 divide-y divide-line border-y border-line">
+            {extras.map((sv) => (
+              <li key={sv.id} className="flex items-baseline gap-3 py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block">{sv.name}</span>
+                  <span className="text-sm text-muted">+ {duration(sv.duration_min)}</span>
+                </span>
+                <span className="text-accent">+ {brl(sv.price_cents)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <p className="mt-8 text-center text-[0.95rem] text-muted">
         Já agendou antes?{" "}
-        <Link href="/minha-conta" className="font-semibold text-brand underline-offset-2 hover:underline">
+        <Link href="/minha-conta" className="text-ink underline underline-offset-4">
           Ver ou cancelar meus horários
         </Link>
       </p>
+      <p className="mt-2 text-center text-sm text-muted">Pagamento no estúdio. Aceitamos Pix.</p>
     </div>
   );
 }

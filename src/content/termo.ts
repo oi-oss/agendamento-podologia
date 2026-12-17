@@ -5,7 +5,7 @@ import { fmtPhone } from "@/lib/format";
 // Quando a versão muda, cada cliente aceita o termo novo no próximo agendamento.
 // Recomendação: peça a um(a) advogado(a) para revisar este texto antes de publicar.
 
-export const TERM_VERSION = "2026-12-v1";
+export const TERM_VERSION = "2026-12-v2";
 
 type Vars = { studio: string; professional: string; whatsapp: string };
 
@@ -13,7 +13,7 @@ export function termSections({ studio, professional, whatsapp }: Vars) {
   return [
     {
       title: "1. Quem cuida dos seus dados",
-      body: `${studio}, representado pela podóloga ${professional}, é responsável pelos dados que você informa neste app. Dúvidas e pedidos: WhatsApp ${whatsapp}.`,
+      body: `${studio}, representado por ${professional}, é responsável pelos dados que você informa neste app. Dúvidas e pedidos: WhatsApp ${whatsapp}.`,
     },
     {
       title: "2. Que dados pedimos",
@@ -21,11 +21,11 @@ export function termSections({ studio, professional, whatsapp }: Vars) {
     },
     {
       title: "3. Para que usamos",
-      body: "Só para marcar seus horários e para a podóloga planejar um atendimento seguro para você. Por exemplo: quem tem diabetes ou usa anticoagulante precisa de cuidados diferentes no corte e no desbaste. Não usamos seus dados para propaganda e não vendemos nada a ninguém.",
+      body: "Só para marcar seus horários e para a profissional planejar um atendimento seguro para você. Por exemplo: quem tem diabetes ou usa anticoagulante precisa de cuidados diferentes no corte e no desbaste. Não usamos seus dados para propaganda e não vendemos nada a ninguém.",
     },
     {
       title: "4. Quem tem acesso",
-      body: `Só a podóloga e a equipe do ${studio}. A ficha de saúde fica guardada com criptografia em servidores no Brasil (São Paulo). O Google Agenda da podóloga recebe só seu nome e o serviço marcado, nunca dados de saúde.`,
+      body: `Só a profissional e a equipe do ${studio}. A ficha de saúde fica guardada com criptografia em servidores no Brasil (São Paulo). O Google Agenda da profissional recebe só seu nome e o serviço marcado, nunca dados de saúde.`,
     },
     {
       title: "5. Por quanto tempo guardamos",
@@ -37,7 +37,7 @@ export function termSections({ studio, professional, whatsapp }: Vars) {
     },
     {
       title: "7. Sobre o atendimento",
-      body: "A podologia cuida da saúde dos pés e não substitui o médico. Se a podóloga notar algo que precise de avaliação médica, ela vai te orientar a procurar um. Você se compromete a informar com verdade suas condições de saúde e a avisar se algo mudar.",
+      body: "Os cuidados com pés e unhas feitos aqui não substituem o médico. Se a profissional notar algo que precise de avaliação médica, ela vai te orientar a procurar um. Você se compromete a informar com verdade suas condições de saúde e a avisar se algo mudar.",
     },
   ];
 }

@@ -12,11 +12,11 @@ export default async function AgendarPage({ searchParams }: PageProps<"/agendar"
   let me = null;
   if (clientId) {
     const [c, consent, an] = await Promise.all([getClient(clientId), hasCurrentConsent(clientId), latestAnamnese(clientId)]);
-    if (c) me = { name: c.name, phone: c.phone, consent, hasAnamnese: Boolean(an) };
+    if (c) me = { name: c.name, phone: c.phone, consent, anamneseLevel: an?.level ?? null, anamnese: an?.data ?? null };
   }
   return (
     <BookingWizard
-      services={services.map(({ id, name, description, duration_min, price_cents }) => ({ id, name, description, duration_min, price_cents }))}
+      services={services.map(({ id, name, description, duration_min, price_cents, kind, is_addon }) => ({ id, name, description, duration_min, price_cents, kind, is_addon }))}
       me={me}
       preselect={typeof sp.servico === "string" ? sp.servico : undefined}
       studio={{

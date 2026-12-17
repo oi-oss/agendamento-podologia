@@ -12,25 +12,25 @@ export default async function ConfigPage() {
     <div className="space-y-6">
       <PageTitle>Ajustes</PageTitle>
       <section>
-        <h2 className="mb-3 text-lg font-bold">Serviços e preços</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Serviços e preços</h2>
         <Card>
           <ServicesEditor services={services} />
         </Card>
       </section>
       <section>
-        <h2 className="mb-3 text-lg font-bold">Horário de atendimento</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Horário de atendimento</h2>
         <Card>
           <HoursEditor hours={hours} />
         </Card>
       </section>
       <section>
-        <h2 className="mb-3 text-lg font-bold">Estúdio e regras da agenda</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Estúdio e regras da agenda</h2>
         <Card>
           <SettingsForm initial={s} />
         </Card>
       </section>
       <section>
-        <h2 className="mb-3 text-lg font-bold">Google Agenda</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Google Agenda</h2>
         <Card>
           <GoogleBox configured={gcalConfigured()} />
         </Card>

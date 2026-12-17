@@ -34,8 +34,8 @@ export function AppointmentActions({ id, status, name }: { id: string; status: s
 
   if (mode === "cancel")
     return (
-      <div className="mt-3 space-y-2 rounded-xl bg-alert-soft p-3">
-        <label className="block text-sm font-semibold" htmlFor={`r-${id}`}>
+      <div className="mt-3 space-y-2 rounded-lg bg-alert-soft p-3">
+        <label className="block text-sm font-medium" htmlFor={`r-${id}`}>
           Cancelar horário de {name}? Motivo (opcional)
         </label>
         <input id={`r-${id}`} className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: cliente pediu para remarcar" />
@@ -99,7 +99,9 @@ export function RemoveBlock({ id }: { id: string }) {
   );
 }
 
-export function DayTools({ date, services }: { date: string; services: { id: string; name: string; duration_min: number }[] }) {
+type Svc = { id: string; name: string; duration_min: number; is_addon: boolean };
+
+export function DayTools({ date, services }: { date: string; services: Svc[] }) {
   const [open, setOpen] = useState<"none" | "book" | "block">("none");
   return (
     <div>
@@ -140,7 +142,7 @@ function BlockForm({ date, onDone }: { date: string; onDone: () => void }) {
         });
       }}
     >
-      <p className="font-bold">Bloquear horário</p>
+      <p className="font-medium">Bloquear horário</p>
       <p className="text-sm text-muted">As clientes deixam de ver esse período como livre.</p>
       <div>
         <label className={label} htmlFor="b-date">
@@ -148,7 +150,7 @@ function BlockForm({ date, onDone }: { date: string; onDone: () => void }) {
         </label>
         <input id="b-date" type="date" className={input} value={d} onChange={(e) => setD(e.target.value)} required />
       </div>
-      <label className="flex items-center gap-3 font-semibold">
+      <label className="flex items-center gap-3 font-medium">
         <input type="checkbox" className="h-5 w-5 accent-[var(--color-brand)]" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
         Dia inteiro
       </label>
@@ -182,7 +184,10 @@ function BlockForm({ date, onDone }: { date: string; onDone: () => void }) {
   );
 }
 
-function BookForm({ date, services, onDone }: { date: string; services: { id: string; name: string; duration_min: number }[]; onDone: () => void }) {
+function BookForm({ date, services: all, onDone }: { date: string; services: Svc[]; onDone: () => void }) {
+  const services = all.filter((s) => !s.is_addon);
+  const extras = all.filter((s) => s.is_addon);
+  const [addonIds, setAddonIds] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ id: string; name: string; phone: string }[]>([]);
   const [client, setClient] = useState<{ id: string; name: string } | null>(null);
@@ -209,22 +214,22 @@ function BookForm({ date, services, onDone }: { date: string; services: { id: st
         if (!client) return setError("Escolha a cliente.");
         start(async () => {
           setError("");
-          const r = await adminBook({ clientId: client.id, serviceId, date: d, time: t });
+          const r = await adminBook({ clientId: client.id, serviceId, addonIds, date: d, time: t });
           if (!r.ok) return setError(r.error);
           router.refresh();
           onDone();
         });
       }}
     >
-      <p className="font-bold">Novo agendamento</p>
+      <p className="font-medium">Novo agendamento</p>
       <div className="relative">
         <label className={label} htmlFor="c-q">
           Cliente
         </label>
         {client ? (
-          <div className="flex items-center justify-between rounded-xl border border-brand bg-brand-soft px-4 py-3">
-            <span className="font-semibold">{client.name}</span>
-            <button type="button" className="text-sm font-semibold text-brand" onClick={() => setClient(null)}>
+          <div className="flex items-center justify-between rounded-lg border border-brand bg-brand-soft px-4 py-3">
+            <span className="font-medium">{client.name}</span>
+            <button type="button" className="text-sm text-accent underline decoration-1 underline-offset-4" onClick={() => setClient(null)}>
               Trocar
             </button>
           </div>
@@ -232,14 +237,14 @@ function BookForm({ date, services, onDone }: { date: string; services: { id: st
           <>
             <input id="c-q" className={input} value={q} onChange={(e) => search(e.target.value)} placeholder="Nome ou WhatsApp" autoComplete="off" />
             {results.length ? (
-              <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+              <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
                 {results.map((r) => (
                   <li key={r.id}>
                     <button type="button" className="w-full px-4 py-3 text-left hover:bg-brand-soft" onClick={() => {
                         setClient(r);
                         setResults([]);
                       }}>
-                      <span className="font-semibold">{r.name}</span>
+                      <span className="font-medium">{r.name}</span>
                     </button>
                   </li>
                 ))}
@@ -247,7 +252,7 @@ function BookForm({ date, services, onDone }: { date: string; services: { id: st
             ) : null}
             <p className="mt-1 text-sm text-muted">
               Cliente nova? Cadastre em{" "}
-              <Link href="/admin/clientes/novo" className="font-semibold text-brand">
+              <Link href="/admin/clientes/novo" className="text-accent underline decoration-1 underline-offset-4">
                 Clientes › Nova
               </Link>
               .
@@ -267,6 +272,27 @@ function BookForm({ date, services, onDone }: { date: string; services: { id: st
           ))}
         </select>
       </div>
+      {extras.length ? (
+        <fieldset>
+          <legend className={label}>Adicionais</legend>
+          <div className="flex flex-wrap gap-2">
+            {extras.map((x) => {
+              const on = addonIds.includes(x.id);
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setAddonIds(on ? addonIds.filter((i) => i !== x.id) : [...addonIds, x.id])}
+                  className={`min-h-10 rounded-full border px-3 text-sm ${on ? "border-ink bg-ink text-white" : "border-line bg-surface"}`}
+                >
+                  {x.name} (+{x.duration_min} min)
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className={label} htmlFor="bd">

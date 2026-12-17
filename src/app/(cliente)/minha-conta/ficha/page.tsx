@@ -26,8 +26,8 @@ export default async function FichaPage() {
       <Link href="/minha-conta" className={`${btn.ghost} -ml-3 mb-2`}>
         ← Voltar
       </Link>
-      <PageTitle sub="Suas respostas ficam guardadas com criptografia e só a podóloga vê.">Minha ficha de saúde</PageTitle>
-      <MyAnamneseForm initial={an?.data ?? null} />
+      <PageTitle sub="Suas respostas ficam guardadas com criptografia e só a profissional do estúdio vê.">Minha ficha de saúde</PageTitle>
+      <MyAnamneseForm initial={an?.data ?? null} level={an?.level ?? "manicure"} />
     </div>
   );
 }

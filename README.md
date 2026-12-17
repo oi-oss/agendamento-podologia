@@ -1,6 +1,6 @@
 # Agendamento online · Estúdio de Podologia
 
-App para as clientes agendarem sozinhas e para a podóloga cuidar da agenda e das fichas.
+App para as clientes agendarem sozinhas e para a profissional cuidar da agenda e das fichas.
 Next.js 16 (Vercel) + Supabase Postgres e Auth (região São Paulo) + Google Agenda.
 
 ## O que tem
@@ -50,7 +50,7 @@ O script mostra também o endereço para abrir no celular, na mesma rede Wi-Fi.
 3. Vercel: Add New › Project › importar este repositório › colar as variáveis (`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `ADMIN_EMAILS`, `SESSION_SECRET`, `DATA_ENCRYPTION_KEY`) › Deploy.
 
 ## Publicar (precisa do sim do Bruno)
-1. **Supabase**: criar projeto na região *South America (São Paulo)*. Em Authentication › Sign In, desligar "Allow new users to sign up". Rodar `npx supabase link` e `npx supabase db push` (e o `seed.sql` no SQL Editor, se quiser os exemplos). Criar a usuária da podóloga em Authentication › Users.
+1. **Supabase**: criar projeto na região *South America (São Paulo)*. Em Authentication › Sign In, desligar "Allow new users to sign up". Rodar `npx supabase link` e `npx supabase db push` (e o `seed.sql` no SQL Editor, se quiser os exemplos). Criar a usuária da profissional em Authentication › Users.
 2. **Vercel**: importar o repositório, colar as variáveis do `.env.example`. `vercel.json` já fixa a região `gru1` (São Paulo) e um cron diário que reenvia ao Google o que tiver falhado.
-3. **Google Agenda**: no Google Cloud, criar projeto, ativar a Google Calendar API, criar uma conta de serviço e uma chave JSON. A podóloga compartilha a agenda dela com o e-mail da conta de serviço com "Fazer alterações nos eventos". Preencher `GOOGLE_*`. Testar em Ajustes › Google Agenda.
+3. **Google Agenda**: no Google Cloud, criar projeto, ativar a Google Calendar API, criar uma conta de serviço e uma chave JSON. A profissional compartilha a agenda dela com o e-mail da conta de serviço com "Fazer alterações nos eventos". Preencher `GOOGLE_*`. Testar em Ajustes › Google Agenda.
 4. Trocar os dados de exemplo pelos reais em Ajustes e só então mandar o link para as clientes.

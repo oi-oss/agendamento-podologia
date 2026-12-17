@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { ANAMNESE, type AnamneseData, type Field } from "@/content/anamnese";
+import { sectionsFor, type AnamneseData, type Field, type Level } from "@/content/anamnese";
 import { btn, input, ErrorBox } from "./ui";
 
 type Res = { ok: true } | { ok: false; error: string; fields?: Record<string, string> };
@@ -11,7 +11,9 @@ export function AnamneseForm({
   onSubmit,
   submitLabel = "Salvar ficha",
   footer,
+  level = "podologia",
 }: {
+  level?: Level;
   initial?: AnamneseData | null;
   onSubmit: (data: AnamneseData) => Promise<Res>;
   submitLabel?: string;
@@ -50,10 +52,10 @@ export function AnamneseForm({
 
   return (
     <form ref={formRef} onSubmit={submit} className="space-y-4" noValidate>
-      {ANAMNESE.map((s) => (
+      {sectionsFor(level).map((s) => (
         <fieldset key={s.id} className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
           <legend className="sr-only">{s.title}</legend>
-          <h2 className="text-lg font-bold">{s.title}</h2>
+          <h2 className="font-serif text-[1.6rem] leading-tight">{s.title}</h2>
           {s.intro ? <p className="mt-1 text-[0.95rem] text-muted">{s.intro}</p> : null}
           <div className="mt-4 space-y-5">
             {s.fields.map((f) => (
@@ -84,7 +86,7 @@ function FieldView({
 }) {
   const id = `f-${f.key}`;
   const err = error ? (
-    <p className="mt-1.5 text-sm font-semibold text-alert" id={`${id}-err`}>
+    <p className="mt-1.5 text-sm font-medium text-alert" id={`${id}-err`}>
       {error}
     </p>
   ) : null;
@@ -93,7 +95,7 @@ function FieldView({
     const v = data[f.key];
     return (
       <div data-field={f.key} role="group" aria-labelledby={`${id}-l`}>
-        <p id={`${id}-l`} className="font-semibold leading-snug">
+        <p id={`${id}-l`} className="font-medium leading-snug">
           {f.label}
         </p>
         {f.hint ? <p className="text-sm text-muted">{f.hint}</p> : null}
@@ -104,7 +106,7 @@ function FieldView({
               type="button"
               aria-pressed={v === opt}
               onClick={() => set(f.key, opt)}
-              className={`min-h-12 rounded-xl border text-base font-semibold transition ${
+              className={`min-h-12 rounded-lg border text-base font-medium transition ${
                 v === opt
                   ? opt === "sim"
                     ? "border-brand bg-brand text-white"
@@ -143,7 +145,7 @@ function FieldView({
     };
     return (
       <div data-field={f.key}>
-        <label htmlFor={id} className="mb-1.5 block font-semibold leading-snug">
+        <label htmlFor={id} className="mb-1.5 block font-medium leading-snug">
           {f.label}
         </label>
         {f.multiline ? <textarea {...common} rows={3} maxLength={2000} /> : <input {...common} maxLength={120} />}
@@ -159,7 +161,7 @@ function FieldView({
   };
   return (
     <div data-field={f.key} role="group" aria-labelledby={`${id}-l`}>
-      <p id={`${id}-l`} className="font-semibold leading-snug">
+      <p id={`${id}-l`} className="font-medium leading-snug">
         {f.label}
       </p>
       <p className="text-sm text-muted">{f.type === "multi" ? "Pode marcar mais de uma" : "Escolha uma"}</p>
@@ -172,7 +174,7 @@ function FieldView({
               type="button"
               aria-pressed={on}
               onClick={() => toggle(opt)}
-              className={`min-h-11 rounded-full border px-4 text-[0.95rem] font-semibold transition ${
+              className={`min-h-11 rounded-full border px-4 text-[0.95rem] font-medium transition ${
                 on ? "border-brand bg-brand-soft text-brand-dark" : "border-line bg-surface hover:border-brand"
               }`}
             >

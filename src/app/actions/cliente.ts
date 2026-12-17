@@ -18,14 +18,14 @@ import { normalizePhone } from "@/lib/format";
 import {
   getAvailability,
   getClient,
-  getService,
   getSettings,
+  resolveBooking,
   hasCurrentConsent,
   isSlotAvailable,
   isUuid,
   latestAnamnese,
 } from "@/lib/data";
-import { cleanAnamnese } from "@/content/anamnese";
+import { cleanAnamnese, levelCovers, type Level } from "@/content/anamnese";
 import { TERM_VERSION, termPlainText, termVars } from "@/content/termo";
 import { isDateISO, zonedToUtc } from "@/lib/time";
 import { syncAppointment } from "@/lib/gcal";
@@ -35,9 +35,9 @@ export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string
 const PIN_RE = /^\d{4}$/;
 
 /** Horários livres de um serviço (usado no passo "dia e horário"). */
-export async function availabilityAction(serviceId: string) {
+export async function availabilityAction(serviceId: string, addonIds: string[] = []) {
   if (!isUuid(serviceId)) return { days: [] };
-  return getAvailability(serviceId);
+  return getAvailability(serviceId, Array.isArray(addonIds) ? addonIds : []);
 }
 
 /** Estado da cliente logada, para o fluxo de agendamento pular passos já feitos. */
@@ -47,7 +47,7 @@ export async function whoAmI() {
   const c = await getClient(id);
   if (!c) return null;
   const [consent, anamnese] = await Promise.all([hasCurrentConsent(id), latestAnamnese(id)]);
-  return { name: c.name, phone: c.phone, consent, hasAnamnese: Boolean(anamnese) };
+  return { name: c.name, phone: c.phone, consent, anamneseLevel: anamnese?.level ?? null, anamnese: anamnese?.data ?? null };
 }
 
 /** Passo 1 da identificação: descobre se o WhatsApp já tem cadastro. */
@@ -55,7 +55,7 @@ export async function checkPhone(phoneRaw: string): Promise<Result<{ exists: boo
   const phone = normalizePhone(phoneRaw);
   if (!phone) return { ok: false, error: "Confira o número do WhatsApp com DDD." };
   const [row] = await sql`select pin_hash is not null as has_pin from clients where phone = ${phone}`;
-  // cadastro feito pela podóloga sem código: a cliente cria o código no primeiro acesso
+  // cadastro feito pela profissional sem código: a cliente cria o código no primeiro acesso
   return { ok: true, exists: Boolean(row?.has_pin), phone };
 }
 
@@ -75,7 +75,7 @@ export async function loginClient(phoneRaw: string, pin: string): Promise<Result
 }
 
 
-/** Primeiro acesso: cria o cadastro (ou completa um cadastro feito pela podóloga) e já entra. */
+/** Primeiro acesso: cria o cadastro (ou completa um cadastro feito pela profissional) e já entra. */
 export async function registerClient(input: { name: string; phone: string; pin: string }): Promise<Result> {
   const name = input.name.trim().replace(/\s+/g, " ").slice(0, 120);
   const phone = normalizePhone(input.phone);
@@ -95,7 +95,7 @@ export async function registerClient(input: { name: string; phone: string; pin: 
     await recordAttempt(key, false);
     return { ok: false, error: "Este WhatsApp já tem cadastro. Entre com seu código." };
   } else if (existing) {
-    // cadastro criado pela podóloga: a cliente define o próprio código; mantém o nome que ela digitou
+    // cadastro criado pela profissional: a cliente define o próprio código; mantém o nome que ela digitou
     await sql`update clients set pin_hash = ${pinHash}, name = ${name}, updated_at = now() where id = ${existing.id}`;
     id = existing.id;
   } else {
@@ -122,46 +122,49 @@ export async function acceptTerm(accepted: boolean): Promise<Result> {
 }
 
 /** Salva a ficha de anamnese (nova versão, pendente de revisão da podóloga). */
-export async function saveAnamnese(raw: unknown): Promise<Result> {
+export async function saveAnamnese(raw: unknown, levelRaw: Level = "podologia"): Promise<Result> {
+  const level: Level = levelRaw === "manicure" ? "manicure" : "podologia";
   const id = await getClientId();
   if (!id) return { ok: false, error: "Sua sessão expirou. Entre de novo." };
   if (!(await hasCurrentConsent(id))) return { ok: false, error: "Aceite o termo antes de preencher a ficha." };
-  const r = cleanAnamnese(raw);
+  const r = cleanAnamnese(raw, level);
   if (!r.ok) return { ok: false, error: `Falta${Object.keys(r.errors).length > 1 ? "m" : ""} ${Object.keys(r.errors).length} resposta${Object.keys(r.errors).length > 1 ? "s" : ""}, marcada${Object.keys(r.errors).length > 1 ? "s" : ""} em vermelho.`, fields: r.errors };
-  await sql`insert into anamneses (client_id, data_enc, filled_by) values (${id}, ${encryptJson(r.data)}, 'cliente')`;
+  await sql`insert into anamneses (client_id, data_enc, filled_by, level) values (${id}, ${encryptJson(r.data)}, 'cliente', ${level})`;
   await audit(`cliente:${id}`, "anamnese_enviada", id);
   revalidatePath("/minha-conta");
   return { ok: true };
 }
 
 /** Cria o agendamento. Revalida tudo no servidor: termo, ficha, horário livre. */
-export async function bookAppointment(input: { serviceId: string; date: string; time: string }): Promise<
+export async function bookAppointment(input: { serviceId: string; addonIds?: string[]; date: string; time: string }): Promise<
   Result<{ appointmentId: string }>
 > {
   const id = await getClientId();
   if (!id) return { ok: false, error: "Sua sessão expirou. Entre de novo." };
   if (!(await hasCurrentConsent(id))) return { ok: false, error: "Aceite o termo para agendar." };
-  if (!(await latestAnamnese(id))) return { ok: false, error: "Preencha a ficha de anamnese para agendar." };
   if (!isUuid(input.serviceId) || !isDateISO(input.date) || !/^\d{2}:\d{2}$/.test(input.time))
     return { ok: false, error: "Dados inválidos." };
-  const service = await getService(input.serviceId);
-  if (!service?.active) return { ok: false, error: "Serviço indisponível." };
+  const addonIds = Array.isArray(input.addonIds) ? input.addonIds : [];
+  const booking = await resolveBooking(input.serviceId, addonIds);
+  if (!booking) return { ok: false, error: "Serviço indisponível." };
+  const an = await latestAnamnese(id);
+  if (!levelCovers(an?.level, booking.kind)) return { ok: false, error: "Preencha a ficha antes de agendar." };
 
   const [{ n }] = await sql<{ n: number }[]>`
     select count(*)::int as n from appointments where client_id = ${id} and status = 'confirmado' and starts_at > now()`;
   if (n >= 3) return { ok: false, error: "Você já tem 3 horários marcados. Para marcar mais, fale com o estúdio." };
 
   const startsAt = zonedToUtc(input.date, input.time);
-  const endsAt = new Date(startsAt.getTime() + service.duration_min * 60_000);
+  const endsAt = new Date(startsAt.getTime() + booking.minutes * 60_000);
 
   try {
     const apptId = await sql.begin(async (tx) => {
       // uma reserva por vez, para dois cliques no mesmo horário não passarem juntos
       await tx`select pg_advisory_xact_lock(7300001)`;
-      if (!(await isSlotAvailable(service.id, input.date, input.time))) return null;
+      if (!(await isSlotAvailable(booking.main.id, addonIds, input.date, input.time))) return null;
       const [row] = await tx<{ id: string }[]>`
-        insert into appointments (client_id, service_id, service_name, price_cents, starts_at, ends_at, created_by)
-        values (${id}, ${service.id}, ${service.name}, ${service.price_cents}, ${startsAt}, ${endsAt}, 'cliente')
+        insert into appointments (client_id, service_id, service_name, price_cents, starts_at, ends_at, created_by, kind, items)
+        values (${id}, ${booking.main.id}, ${booking.name}, ${booking.cents}, ${startsAt}, ${endsAt}, 'cliente', ${booking.kind}, ${sql.json(booking.items)})
         returning id`;
       return row.id;
     });

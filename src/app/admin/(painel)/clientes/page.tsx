@@ -26,10 +26,10 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
         <button className={btn.secondary}>Buscar</button>
       </form>
       <div className="mt-3 flex gap-2 text-[0.95rem]">
-        <Link href="/admin/clientes" className={`rounded-full border px-3 py-1 font-semibold ${!pendentes ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
+        <Link href="/admin/clientes" className={`rounded-full border px-3 py-1 font-medium ${!pendentes ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
           Todas
         </Link>
-        <Link href="/admin/clientes?f=pendentes" className={`rounded-full border px-3 py-1 font-semibold ${pendentes ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
+        <Link href="/admin/clientes?f=pendentes" className={`rounded-full border px-3 py-1 font-medium ${pendentes ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
           Fichas para revisar
         </Link>
       </div>
@@ -43,7 +43,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
             <li key={c.id}>
               <Link href={`/admin/clientes/${c.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-brand-soft/40">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold leading-snug">{c.name}</p>
+                  <p className="font-medium leading-snug">{c.name}</p>
                   <p className="text-sm text-muted">
                     {fmtPhone(c.phone)}
                     {c.next_visit ? ` · próximo ${fmtDateShort(c.next_visit)}` : c.last_visit ? ` · última visita ${fmtDateShort(c.last_visit)}` : ""}

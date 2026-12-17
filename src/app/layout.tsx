@@ -1,26 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans } from "next/font/google";
+import { Instrument_Sans, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 
-const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
+const sans = Instrument_Sans({ variable: "--font-instrument-sans", subsets: ["latin"] });
+const serif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "Agendamento · Podologia", template: "%s · Podologia" },
-  description: "Agende seu horário de podologia em poucos passos.",
+  title: { default: "Agendamento · Paula Tomé", template: "%s · Paula Tomé" },
+  description: "Agende manicure e podologia em poucos passos.",
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2e6b62",
+  themeColor: "#f8f5f0",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${dmSans.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${sans.variable} ${serif.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

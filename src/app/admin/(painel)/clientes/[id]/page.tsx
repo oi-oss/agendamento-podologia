@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { anamneseHistory, clientAppointments, getClient, listConsents } from "@/lib/data";
 import { audit, requireAdmin } from "@/lib/session";
-import { healthAlerts } from "@/content/anamnese";
+import { healthAlerts, levelLabel } from "@/content/anamnese";
 import { TERM_VERSION } from "@/content/termo";
 import { brl, fmtPhone, waLink, firstName } from "@/lib/format";
 import { fmtDateShort, fmtDateTime, fmtTime, nowMs, toDateISO } from "@/lib/time";
@@ -41,8 +41,8 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       </Link>
 
       <Card>
-        <h1 className="text-[1.5rem] font-bold leading-tight">{c.name}</h1>
-        <a href={waLink(c.phone, `Olá, ${firstName(c.name)}! `)} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-brand">
+        <h1 className="font-serif text-[2.3rem] leading-[1.05]">{c.name}</h1>
+        <a href={waLink(c.phone, `Olá, ${firstName(c.name)}! `)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-accent underline decoration-1 underline-offset-4">
           WhatsApp {fmtPhone(c.phone)}
         </a>
         <p className="mt-1 text-sm text-muted">
@@ -54,7 +54,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
             <AlertChips alerts={alerts} />
           </div>
         ) : null}
-        {c.admin_notes ? <p className="mt-3 whitespace-pre-wrap rounded-xl bg-bg p-3 text-[0.95rem]">{c.admin_notes}</p> : null}
+        {c.admin_notes ? <p className="mt-3 whitespace-pre-wrap rounded-lg bg-bg p-3 text-[0.95rem]">{c.admin_notes}</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <EditClient id={c.id} name={c.name} phone={c.phone} notes={c.admin_notes} />
           <ResetPin id={c.id} phone={c.phone} name={c.name} />
@@ -63,7 +63,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Ficha de anamnese</h2>
+          <h2 className="font-serif text-[1.6rem] leading-tight">Ficha de anamnese</h2>
           <Link href={`/admin/clientes/${c.id}/ficha`} className={btn.small}>
             {current ? "Atualizar ficha" : "Preencher ficha"}
           </Link>
@@ -74,37 +74,38 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
           ) : (
             <>
               <div className="mb-4 flex flex-wrap items-center gap-2 text-[0.95rem]">
+                <Badge>{levelLabel[shown.level]}</Badge>
                 {shown.status === "revisada" ? <Badge tone="ok">Revisada</Badge> : <Badge tone="warn">Aguardando revisão</Badge>}
                 <span className="text-muted">
                   Enviada em {fmtDateTime(shown.created_at)} {shown.filled_by === "admin" ? "(preenchida no estúdio)" : "(pela cliente)"}
                 </span>
               </div>
               {versionIdx > 0 ? (
-                <p className="mb-4 rounded-xl bg-warn-soft p-3 text-[0.95rem]">
+                <p className="mb-4 rounded-lg bg-warn-soft p-3 text-[0.95rem]">
                   Você está vendo uma versão antiga.{" "}
-                  <Link href={`/admin/clientes/${c.id}`} className="font-semibold text-brand">
+                  <Link href={`/admin/clientes/${c.id}`} className="text-accent underline decoration-1 underline-offset-4">
                     Ver a atual
                   </Link>
                 </p>
               ) : null}
-              <AnamneseView data={shown.data} />
+              <AnamneseView data={shown.data} level={shown.level} />
               {shown.status === "revisada" && shown.reviewed_at ? (
-                <div className="mt-4 rounded-xl bg-bg p-3 text-[0.95rem]">
+                <div className="mt-4 rounded-lg bg-bg p-3 text-[0.95rem]">
                   <p className="text-muted">
                     Revisada em {fmtDateTime(shown.reviewed_at)} por {shown.reviewed_by}
                   </p>
-                  {shown.review_notes ? <p className="mt-1 whitespace-pre-wrap font-semibold">{shown.review_notes}</p> : null}
+                  {shown.review_notes ? <p className="mt-1 whitespace-pre-wrap font-medium">{shown.review_notes}</p> : null}
                 </div>
               ) : versionIdx === 0 ? (
                 <ReviewForm anamneseId={shown.id} />
               ) : null}
               {history.length > 1 ? (
                 <details className="mt-4">
-                  <summary className="cursor-pointer font-semibold text-brand">Versões anteriores ({history.length - 1})</summary>
+                  <summary className="cursor-pointer text-accent underline decoration-1 underline-offset-4">Versões anteriores ({history.length - 1})</summary>
                   <ul className="mt-2 space-y-1 text-[0.95rem]">
                     {history.map((h, i) => (
                       <li key={h.id}>
-                        <Link href={i === 0 ? `/admin/clientes/${c.id}` : `/admin/clientes/${c.id}?v=${h.id}`} className={i === versionIdx ? "font-bold" : "text-brand"}>
+                        <Link href={i === 0 ? `/admin/clientes/${c.id}` : `/admin/clientes/${c.id}?v=${h.id}`} className={i === versionIdx ? "font-medium" : "text-brand"}>
                           {fmtDateTime(h.created_at)} {i === 0 ? "(atual)" : ""}
                         </Link>
                       </li>
@@ -118,7 +119,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">Atendimentos</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Atendimentos</h2>
         {appts.length === 0 ? (
           <Card>
             <p className="text-muted">Nenhum atendimento ainda.</p>
@@ -129,7 +130,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
               <li key={a.id}>
                 <Card className="py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link href={`/admin?d=${toDateISO(a.starts_at)}`} className="font-semibold hover:text-brand">
+                    <Link href={`/admin?d=${toDateISO(a.starts_at)}`} className="font-medium hover:text-accent">
                       {fmtDateShort(a.starts_at)} às {fmtTime(a.starts_at)} · {a.service_name}
                     </Link>
                     <Badge tone={a.status === "concluido" ? "ok" : a.status === "confirmado" ? "warn" : "neutral"}>{statusLabel[a.status]}</Badge>
@@ -147,7 +148,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">Termo e LGPD</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Termo e LGPD</h2>
         <Card className="space-y-2 text-[0.95rem]">
           {consents.length ? (
             <ul className="space-y-1">

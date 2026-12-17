@@ -26,14 +26,14 @@ export default async function MinhaConta() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-[1.6rem] font-bold leading-tight">Olá, {firstName(c.name)}</h1>
+        <h1 className="font-serif text-[2.3rem] leading-[1.05]">Olá, {firstName(c.name)}</h1>
         <Link href="/agendar" className={`${btn.primary} mt-4 w-full`}>
           Marcar novo horário
         </Link>
       </div>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">Próximos horários</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Próximos horários</h2>
         {next.length === 0 ? (
           <Card>
             <p className="text-muted">Você não tem horário marcado.</p>
@@ -46,7 +46,7 @@ export default async function MinhaConta() {
                 <li key={a.id}>
                   <Card className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-lg font-bold first-letter:uppercase">{fmtDateLong(a.starts_at)}</p>
+                      <p className="text-lg font-medium first-letter:uppercase">{fmtDateLong(a.starts_at)}</p>
                       <p className="text-lg">
                         às <strong>{fmtTime(a.starts_at)}</strong> · {a.service_name}
                       </p>
@@ -69,13 +69,13 @@ export default async function MinhaConta() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">Minha ficha de saúde</h2>
+        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Minha ficha de saúde</h2>
         <Card>
           {an ? (
             <>
               <p>
                 Última atualização em <strong>{fmtDateShort(an.created_at)}</strong>{" "}
-                {an.status === "revisada" ? <Badge tone="ok">Revisada pela podóloga</Badge> : <Badge tone="warn">Aguardando revisão</Badge>}
+                {an.status === "revisada" ? <Badge tone="ok">Revisada pela profissional</Badge> : <Badge tone="warn">Aguardando revisão</Badge>}
               </p>
               <p className="mt-2 text-[0.95rem] text-muted">Mudou algo na sua saúde ou começou um remédio novo? Atualize a ficha.</p>
             </>
@@ -90,12 +90,12 @@ export default async function MinhaConta() {
 
       {past.length ? (
         <section>
-          <h2 className="mb-3 text-lg font-bold">Histórico</h2>
+          <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Histórico</h2>
           <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
             {past.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <p className="font-semibold">{a.service_name}</p>
+                  <p className="font-medium">{a.service_name}</p>
                   <p className="text-sm text-muted">
                     {fmtDateShort(a.starts_at)} às {fmtTime(a.starts_at)}
                   </p>
@@ -108,16 +108,16 @@ export default async function MinhaConta() {
       ) : null}
 
       <section className="space-y-2 text-[0.95rem] text-muted">
-        <h2 className="text-lg font-bold text-ink">Privacidade</h2>
+        <h2 className="font-serif text-[1.6rem] leading-tight text-ink">Privacidade</h2>
         {consents[0] ? (
           <p>
-            Você aceitou o <Link href="/termo" className="font-semibold text-brand">termo</Link> (versão {consents[0].term_version}) em{" "}
+            Você aceitou o <Link href="/termo" className="text-accent underline decoration-1 underline-offset-4">termo</Link> (versão {consents[0].term_version}) em{" "}
             {fmtDateTime(consents[0].accepted_at)}.
           </p>
         ) : null}
         <p>
           Para pedir cópia, correção ou exclusão dos seus dados,{" "}
-          <a className="font-semibold text-brand" href={waLink(s.whatsapp, "Olá! Quero fazer um pedido sobre meus dados (LGPD).")} target="_blank" rel="noreferrer">
+          <a className="text-accent underline decoration-1 underline-offset-4" href={waLink(s.whatsapp, "Olá! Quero fazer um pedido sobre meus dados (LGPD).")} target="_blank" rel="noreferrer">
             fale com o estúdio
           </a>
           .

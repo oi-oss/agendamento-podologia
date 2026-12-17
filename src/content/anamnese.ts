@@ -1,8 +1,13 @@
 // FICHA DE ANAMNESE
 // Para incluir, tirar ou renomear perguntas, edite as seções abaixo.
+// Campos com "podo: true" só aparecem na ficha completa (serviços de podologia).
+// Quem marca só manicure (pé, mão, francesinha, spa) responde a ficha curta: alergias e saúde básica.
 // "alert" define o rótulo curto que aparece em vermelho na agenda quando a resposta é "sim" (ou a opção é marcada).
 
-export type YesNoField = {
+export type Level = "manicure" | "podologia";
+
+type Base = { podo?: boolean };
+export type YesNoField = Base & {
   type: "yesno";
   key: string;
   label: string;
@@ -10,9 +15,9 @@ export type YesNoField = {
   detail?: string; // pergunta de detalhe quando a resposta é "sim"
   alert?: string;
 };
-export type TextField = { type: "text"; key: string; label: string; placeholder?: string; multiline?: boolean; required?: boolean };
-export type MultiField = { type: "multi"; key: string; label: string; options: string[]; alerts?: Record<string, string> };
-export type SingleField = { type: "single"; key: string; label: string; options: string[] };
+export type TextField = Base & { type: "text"; key: string; label: string; placeholder?: string; multiline?: boolean; required?: boolean };
+export type MultiField = Base & { type: "multi"; key: string; label: string; options: string[]; alerts?: Record<string, string> };
+export type SingleField = Base & { type: "single"; key: string; label: string; options: string[] };
 export type Field = YesNoField | TextField | MultiField | SingleField;
 
 export type Section = { id: string; title: string; intro?: string; fields: Field[] };
@@ -25,12 +30,14 @@ export const ANAMNESE: Section[] = [
       {
         type: "multi",
         key: "queixa_tipos",
+        podo: true,
         label: "Marque o que você sente ou quer tratar",
         options: ["Unha encravada", "Calos ou calosidades", "Micose (fungo)", "Rachaduras", "Dor nos pés", "Cuidado de rotina", "Outro"],
       },
       {
         type: "text",
         key: "queixa",
+        podo: true,
         label: "Conte com suas palavras qual é a queixa principal",
         placeholder: "Ex.: a unha do dedão do pé direito está doendo há uma semana",
         multiline: true,
@@ -44,7 +51,8 @@ export const ANAMNESE: Section[] = [
     intro: "Essas respostas deixam o atendimento mais seguro. Responda sim ou não em cada uma.",
     fields: [
       { type: "yesno", key: "diabetes", label: "Tem diabetes?", detail: "Tipo e se faz controle (opcional)", alert: "Diabetes" },
-      { type: "yesno", key: "hipertensao", label: "Tem pressão alta (hipertensão)?", alert: "Hipertensão" },
+      { type: "yesno", key: "hipertensao",
+        podo: true, label: "Tem pressão alta (hipertensão)?", alert: "Hipertensão" },
       {
         type: "yesno",
         key: "circulacao",
@@ -56,6 +64,7 @@ export const ANAMNESE: Section[] = [
       {
         type: "yesno",
         key: "sensibilidade",
+        podo: true,
         label: "Sente dormência, formigamento ou perda de sensibilidade nos pés?",
         alert: "Sensibilidade reduzida",
       },
@@ -68,10 +77,12 @@ export const ANAMNESE: Section[] = [
         alert: "Anticoagulante",
       },
       { type: "yesno", key: "gestante", label: "Está grávida?", alert: "Gestante" },
-      { type: "yesno", key: "marcapasso", label: "Usa marca-passo?", alert: "Marca-passo" },
+      { type: "yesno", key: "marcapasso",
+        podo: true, label: "Usa marca-passo?", alert: "Marca-passo" },
       {
         type: "yesno",
         key: "cirurgia",
+        podo: true,
         label: "Fez alguma cirurgia recente, ou nos pés ou pernas?",
         detail: "Qual e quando?",
         alert: "Cirurgia",
@@ -80,7 +91,7 @@ export const ANAMNESE: Section[] = [
         type: "yesno",
         key: "alergias",
         label: "Tem alguma alergia?",
-        hint: "Remédios, látex, cosméticos, anestésico",
+        hint: "Esmalte, acetona, látex, cosméticos, remédios, anestésico",
         detail: "A quê?",
         alert: "Alergia",
       },
@@ -106,6 +117,7 @@ export const ANAMNESE: Section[] = [
       {
         type: "multi",
         key: "unhas",
+        podo: true,
         label: "Como estão suas unhas?",
         options: ["Normais", "Encravada", "Grossa", "Com fungo ou micose", "Descolando", "Manchada", "Fraca ou quebradiça", "Muito curvada"],
       },
@@ -118,6 +130,7 @@ export const ANAMNESE: Section[] = [
       {
         type: "multi",
         key: "pele",
+        podo: true,
         label: "O que você nota na pele dos pés?",
         options: ["Normal", "Ressecada", "Rachaduras", "Calos", "Olho de peixe ou verruga", "Frieira", "Suor excessivo", "Ferida que demora a sarar"],
         alerts: { "Ferida que demora a sarar": "Ferida" },
@@ -128,8 +141,10 @@ export const ANAMNESE: Section[] = [
     id: "pisada",
     title: "Pisada",
     fields: [
-      { type: "single", key: "pisada", label: "Como é sua pisada?", options: ["Normal", "Pé chato", "Pé com arco alto", "Não sei"] },
-      { type: "yesno", key: "dor_caminhar", label: "Sente dor ao caminhar ou ficar em pé?" },
+      { type: "single", key: "pisada",
+        podo: true, label: "Como é sua pisada?", options: ["Normal", "Pé chato", "Pé com arco alto", "Não sei"] },
+      { type: "yesno", key: "dor_caminhar",
+        podo: true, label: "Sente dor ao caminhar ou ficar em pé?" },
     ],
   },
   {
@@ -139,10 +154,12 @@ export const ANAMNESE: Section[] = [
       {
         type: "multi",
         key: "calcado",
+        podo: true,
         label: "O que você mais usa no dia a dia?",
         options: ["Tênis", "Sapatilha ou rasteira", "Chinelo", "Salto alto", "Bico fino", "Bota", "Sapato de segurança"],
       },
-      { type: "text", key: "calcado_numero", label: "Número do calçado (opcional)", placeholder: "Ex.: 37" },
+      { type: "text", key: "calcado_numero",
+        podo: true, label: "Número do calçado (opcional)", placeholder: "Ex.: 37" },
     ],
   },
   {
@@ -152,7 +169,7 @@ export const ANAMNESE: Section[] = [
       {
         type: "text",
         key: "observacoes",
-        label: "Quer contar mais alguma coisa para a podóloga?",
+        label: "Quer contar mais alguma coisa para a profissional?",
         placeholder: "Opcional",
         multiline: true,
       },
@@ -164,14 +181,28 @@ export type AnamneseData = Record<string, string | string[]>;
 
 export const ALL_FIELDS: Field[] = ANAMNESE.flatMap((s) => s.fields);
 
+/** Seções e campos que entram na ficha de cada nível. */
+export function sectionsFor(level: Level): Section[] {
+  return ANAMNESE.map((s) => ({ ...s, fields: s.fields.filter((f) => level === "podologia" || !f.podo) })).filter((s) => s.fields.length);
+}
+
+export const levelLabel = { manicure: "Ficha de manicure", podologia: "Ficha completa de podologia" } as const;
+
+/** A ficha que a cliente tem cobre o nível que o serviço pede? */
+export function levelCovers(have: Level | null | undefined, need: Level): boolean {
+  if (!have) return false;
+  return have === "podologia" || need === "manicure";
+}
+
 /** Valida e limpa o que veio do formulário. Retorna os dados ou a lista de erros. */
-export function cleanAnamnese(input: unknown): { ok: true; data: AnamneseData } | { ok: false; errors: Record<string, string> } {
+export function cleanAnamnese(input: unknown, level: Level = "podologia"): { ok: true; data: AnamneseData } | { ok: false; errors: Record<string, string> } {
   const src = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const data: AnamneseData = {};
   const errors: Record<string, string> = {};
   const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
   for (const f of ALL_FIELDS) {
+    if (f.podo && level !== "podologia") continue;
     if (f.type === "yesno") {
       const v = src[f.key];
       if (v !== "sim" && v !== "nao") errors[f.key] = "Responda sim ou não";

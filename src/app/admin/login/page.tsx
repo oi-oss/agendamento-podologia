@@ -11,7 +11,7 @@ export default async function AdminLogin() {
   const s = await getSettings();
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 py-10">
-      <h1 className="text-[1.6rem] font-bold leading-tight">Painel da podóloga</h1>
+      <h1 className="font-serif text-[2.3rem] leading-[1.05]">Painel do estúdio</h1>
       <p className="mt-1 mb-6 text-muted">{s.studio_name}</p>
       <AdminLoginForm />
       <p className="mt-6 text-center text-sm text-muted">Esqueceu a senha? Peça ao Bruno para redefinir no Supabase.</p>

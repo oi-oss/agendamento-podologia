@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const items = [
-  { href: "/admin", label: "Agenda", icon: "📅" },
-  { href: "/admin/clientes", label: "Clientes", icon: "👤" },
-  { href: "/admin/configuracoes", label: "Ajustes", icon: "⚙" },
+  { href: "/admin", label: "Agenda" },
+  { href: "/admin/clientes", label: "Clientes" },
+  { href: "/admin/configuracoes", label: "Ajustes" },
 ];
 
 export function AdminNav({ pending }: { pending: number }) {
@@ -23,16 +23,13 @@ export function AdminNav({ pending }: { pending: number }) {
             <Link
               href={it.href}
               aria-current={active(it.href) ? "page" : undefined}
-              className={`relative flex flex-col items-center gap-0.5 py-2 text-xs font-semibold md:flex-row md:gap-2 md:rounded-lg md:px-3 md:text-[0.95rem] ${
-                active(it.href) ? "text-brand md:bg-brand-soft" : "text-muted hover:text-ink"
+              className={`relative flex items-center justify-center gap-2 py-4 text-[0.95rem] md:rounded-full md:px-4 md:py-2 ${
+                active(it.href) ? "text-ink underline decoration-1 underline-offset-[6px] md:no-underline md:bg-brand-soft" : "text-muted hover:text-ink"
               }`}
             >
-              <span aria-hidden className="text-lg md:text-base">
-                {it.icon}
-              </span>
               {it.label}
               {it.href === "/admin/clientes" && pending > 0 ? (
-                <span className="absolute top-1 right-[30%] min-w-5 rounded-full bg-warn px-1.5 text-center text-[0.7rem] leading-5 text-white md:static">
+                <span className="absolute top-2.5 right-[22%] min-w-5 rounded-full bg-accent px-1.5 text-center text-[0.7rem] leading-5 text-white md:static">
                   {pending}
                 </span>
               ) : null}

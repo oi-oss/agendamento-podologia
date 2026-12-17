@@ -1,13 +1,13 @@
-import { ANAMNESE, type AnamneseData } from "@/content/anamnese";
+import { sectionsFor, type AnamneseData, type Level } from "@/content/anamnese";
 
 /** Mostra as respostas da ficha (somente leitura). */
-export function AnamneseView({ data }: { data: AnamneseData }) {
+export function AnamneseView({ data, level = "podologia" }: { data: AnamneseData; level?: Level }) {
   return (
     <div className="space-y-5">
-      {ANAMNESE.map((s) => (
+      {sectionsFor(level).map((s) => (
         <section key={s.id}>
-          <h3 className="text-sm font-bold uppercase tracking-wide text-muted">{s.title}</h3>
-          <dl className="mt-2 divide-y divide-line rounded-xl border border-line">
+          <h3 className="text-sm font-medium uppercase tracking-wide text-muted">{s.title}</h3>
+          <dl className="mt-2 divide-y divide-line rounded-lg border border-line">
             {s.fields.map((f) => {
               const v = data[f.key];
               let text: string;
@@ -26,7 +26,7 @@ export function AnamneseView({ data }: { data: AnamneseData }) {
               return (
                 <div key={f.key} className="grid gap-0.5 px-3 py-2.5 sm:grid-cols-[1fr_1fr] sm:gap-4">
                   <dt className="text-[0.95rem] text-muted">{f.label}</dt>
-                  <dd className={`whitespace-pre-wrap text-[0.95rem] font-semibold ${flag ? "text-alert" : ""}`}>
+                  <dd className={`whitespace-pre-wrap text-[0.95rem] font-medium ${flag ? "text-alert" : ""}`}>
                     {flag ? "⚠ " : ""}
                     {text}
                   </dd>

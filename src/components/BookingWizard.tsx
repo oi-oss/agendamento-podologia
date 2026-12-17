@@ -16,9 +16,10 @@ import { AnamneseForm } from "./AnamneseForm";
 import { TermText } from "./TermText";
 import { btn, input, label, ErrorBox } from "./ui";
 import { TERM_CHECKBOX } from "@/content/termo";
+import { levelCovers, type AnamneseData, type Level } from "@/content/anamnese";
 
-type Service = { id: string; name: string; description: string; duration_min: number; price_cents: number };
-type Me = { name: string; phone: string; consent: boolean; hasAnamnese: boolean } | null;
+type Service = { id: string; name: string; description: string; duration_min: number; price_cents: number; kind?: Level; is_addon?: boolean };
+type Me = { name: string; phone: string; consent: boolean; anamneseLevel: Level | null; anamnese: AnamneseData | null } | null;
 type Studio = { studio: string; professional: string; whatsapp: string; whatsappFmt: string; address: string };
 type Step = "servico" | "horario" | "voce" | "termo" | "ficha" | "confirmar" | "pronto";
 
@@ -52,11 +53,27 @@ export function BookingWizard({
   preselect?: string;
 }) {
   const [me, setMe] = useState<Me>(initialMe);
-  const [step, setStep] = useState<Step>(preselect && services.some((s) => s.id === preselect) ? "horario" : "servico");
-  const [serviceId, setServiceId] = useState<string | null>(preselect ?? null);
+  const mains = services.filter((s) => !s.is_addon);
+  const extras = services.filter((s) => s.is_addon);
+  const [step, setStep] = useState<Step>("servico");
+  const [serviceId, setServiceId] = useState<string | null>(mains.some((s) => s.id === preselect) ? preselect! : null);
+  const [addonIds, setAddonIds] = useState<string[]>([]);
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
-  const service = services.find((s) => s.id === serviceId) ?? null;
+  const main = mains.find((s) => s.id === serviceId) ?? null;
+  const picked = main ? [main, ...extras.filter((x) => addonIds.includes(x.id))] : [];
+  // serviço composto: duração e preço somados; vira "podologia" se algum item for
+  const service: Service | null = main
+    ? {
+        id: main.id,
+        name: picked.map((x) => x.name).join(" + "),
+        description: main.description,
+        duration_min: picked.reduce((t, x) => t + x.duration_min, 0),
+        price_cents: picked.reduce((t, x) => t + x.price_cents, 0),
+        kind: picked.some((x) => x.kind === "podologia") ? "podologia" : "manicure",
+      }
+    : null;
+  const need: Level = service?.kind ?? "manicure";
 
   // ordem dos passos mostrada no topo
   const visible: { id: Step; label: string }[] = [
@@ -77,7 +94,7 @@ export function BookingWizard({
   const afterIdentity = (m: Me) => {
     if (!m) return setStep("voce");
     if (!m.consent) return setStep("termo");
-    if (!m.hasAnamnese) return setStep("ficha");
+    if (!levelCovers(m.anamneseLevel, need)) return setStep("ficha");
     setStep("confirmar");
   };
 
@@ -99,7 +116,7 @@ export function BookingWizard({
             {visible.map((v, i) => (
               <li key={v.id} className="flex-1">
                 <div className={`h-1.5 rounded-full ${i <= progressIndex ? "bg-brand" : "bg-line"}`} />
-                <span className={`mt-1.5 block text-xs font-semibold ${i === progressIndex ? "text-ink" : "text-muted"}`}>
+                <span className={`mt-1.5 block text-xs font-medium ${i === progressIndex ? "text-ink" : "text-muted"}`}>
                   {v.label}
                 </span>
               </li>
@@ -116,39 +133,101 @@ export function BookingWizard({
 
       {step === "servico" && (
         <section>
-          <h1 className="text-[1.6rem] font-bold leading-tight">Qual serviço você quer?</h1>
-          <ul className="mt-5 space-y-3">
-            {services.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setServiceId(s.id);
-                    setDate(null);
-                    setTime(null);
-                    setStep("horario");
-                  }}
-                  className={`w-full rounded-[var(--radius-card)] border bg-surface p-4 text-left transition hover:border-brand ${
-                    s.id === serviceId ? "border-brand ring-2 ring-brand/20" : "border-line"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-lg font-bold leading-snug">{s.name}</span>
-                    <span className="shrink-0 text-lg font-bold text-brand">{brl(s.price_cents)}</span>
-                  </div>
-                  {s.description ? <p className="mt-1 text-[0.95rem] text-muted">{s.description}</p> : null}
-                  <p className="mt-2 text-sm font-semibold text-muted">⏱ {dur(s.duration_min)}</p>
-                </button>
-              </li>
-            ))}
+          <h1 className="font-serif text-[2.3rem] leading-[1.05]">Escolha o serviço</h1>
+          <ul className="mt-5 divide-y divide-line border-y border-line">
+            {mains.map((s) => {
+              const on = s.id === serviceId;
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setServiceId(s.id);
+                      setDate(null);
+                      setTime(null);
+                    }}
+                    className="flex w-full items-start gap-3 py-4 text-left"
+                  >
+                    <span
+                      aria-hidden
+                      className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-ink" : "border-muted/50"}`}
+                    >
+                      {on ? <span className="h-2.5 w-2.5 rounded-full bg-ink" /> : null}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="text-[1.1rem] font-medium">{s.name}</span>
+                        <span className="shrink-0 text-accent">{brl(s.price_cents)}</span>
+                      </span>
+                      <span className="mt-0.5 block text-[0.92rem] text-muted">
+                        {dur(s.duration_min)}
+                        {s.description ? ` · ${s.description}` : ""}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
+
+          {main && extras.length ? (
+            <div className="mt-7">
+              <h2 className="font-serif text-[1.6rem] leading-tight">Quer adicionar algo?</h2>
+              <p className="text-[0.95rem] text-muted">Opcional. É feito no mesmo horário.</p>
+              <ul className="mt-3 divide-y divide-line border-y border-line">
+                {extras.map((x) => {
+                  const on = addonIds.includes(x.id);
+                  return (
+                    <li key={x.id}>
+                      <label className="flex cursor-pointer items-start gap-3 py-3.5">
+                        <input
+                          type="checkbox"
+                          className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-ink)]"
+                          checked={on}
+                          onChange={() => {
+                            setAddonIds(on ? addonIds.filter((i) => i !== x.id) : [...addonIds, x.id]);
+                            setDate(null);
+                            setTime(null);
+                          }}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span className="font-medium">{x.name}</span>
+                            <span className="shrink-0 text-accent">+ {brl(x.price_cents)}</span>
+                          </span>
+                          <span className="block text-[0.92rem] text-muted">
+                            + {dur(x.duration_min)}
+                            {x.description ? ` · ${x.description}` : ""}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="sticky bottom-0 -mx-4 mt-6 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur">
+            {service ? (
+              <p className="mb-2 flex justify-between text-[0.95rem]">
+                <span className="text-muted">Total · {dur(service.duration_min)}</span>
+                <span className="font-medium">{brl(service.price_cents)}</span>
+              </p>
+            ) : null}
+            <button type="button" className={`${btn.primary} w-full`} disabled={!service} onClick={() => setStep("horario")}>
+              {service ? "Escolher dia e horário" : "Escolha um serviço"}
+            </button>
+          </div>
         </section>
       )}
 
       {step === "horario" && service && (
         <SlotPicker
-          key={service.id}
+          key={`${service.id}|${addonIds.join(",")}`}
           service={service}
+          addonIds={addonIds}
           date={date}
           time={time}
           onPick={(d, t) => {
@@ -181,14 +260,22 @@ export function BookingWizard({
 
       {step === "ficha" && (
         <section>
-          <h1 className="text-[1.6rem] font-bold leading-tight">Ficha de saúde dos pés</h1>
-          <p className="mt-1 mb-5 text-muted">
-            Preenchida só na primeira vez. Leva uns 3 minutos e a podóloga revisa antes do seu horário.
+          <h1 className="font-serif text-[2.3rem] leading-[1.05]">
+            {me?.anamneseLevel ? "Complete sua ficha" : need === "podologia" ? "Ficha de saúde dos pés" : "Ficha rápida de saúde"}
+          </h1>
+          <p className="mt-2 mb-5 text-muted">
+            {me?.anamneseLevel
+              ? "Para serviços de podologia precisamos de mais algumas respostas. O que você já preencheu está aqui."
+              : need === "podologia"
+                ? "Preenchida só na primeira vez. Leva uns 3 minutos e é revisada antes do seu horário."
+                : "Só na primeira vez, leva 1 minuto. Alergias e alguns cuidados de saúde importam até na manicure."}
           </p>
           <AnamneseForm
+            level={need}
+            initial={me?.anamnese ?? null}
             submitLabel="Salvar e continuar"
             onSubmit={async (data) => {
-              const r = await saveAnamnese(data);
+              const r = await saveAnamnese(data, need);
               if (r.ok) afterIdentity(await refreshMe());
               return r;
             }}
@@ -202,6 +289,7 @@ export function BookingWizard({
           date={date}
           time={time}
           me={me}
+          addonIds={addonIds}
           studio={studio}
           onBooked={() => setStep("pronto")}
           onSlotTaken={() => {
@@ -220,6 +308,7 @@ export function BookingWizard({
 
 function SlotPicker({
   service,
+  addonIds,
   date,
   time,
   onPick,
@@ -227,6 +316,7 @@ function SlotPicker({
   studioWhatsapp,
 }: {
   service: Service;
+  addonIds: string[];
   date: string | null;
   time: string | null;
   onPick: (d: string | null, t: string | null) => void;
@@ -238,7 +328,7 @@ function SlotPicker({
 
   useEffect(() => {
     let alive = true;
-    availabilityAction(service.id)
+    availabilityAction(service.id, addonIds)
       .then((r) => {
         if (!alive) return;
         setDays(r.days);
@@ -269,7 +359,7 @@ function SlotPicker({
 
   return (
     <section>
-      <h1 className="text-[1.6rem] font-bold leading-tight">Escolha dia e horário</h1>
+      <h1 className="font-serif text-[2.3rem] leading-[1.05]">Escolha dia e horário</h1>
       <p className="mt-1 text-muted">
         {service.name} · {dur(service.duration_min)} · {brl(service.price_cents)}
       </p>
@@ -278,15 +368,15 @@ function SlotPicker({
 
       {!days && !failed ? (
         <div className="mt-6 space-y-3" aria-busy="true" aria-live="polite">
-          <div className="h-20 animate-pulse rounded-xl bg-line/60" />
-          <div className="h-40 animate-pulse rounded-xl bg-line/60" />
+          <div className="h-20 animate-pulse rounded-lg bg-line/60" />
+          <div className="h-40 animate-pulse rounded-lg bg-line/60" />
           <span className="sr-only">Carregando horários…</span>
         </div>
       ) : null}
 
       {days && !anyFree ? (
         <div className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-5">
-          <p className="font-semibold">Sem horários livres nos próximos dias.</p>
+          <p className="font-medium">Sem horários livres nos próximos dias.</p>
           <p className="mt-1 text-muted">Fale com o estúdio pelo WhatsApp que a gente encontra um encaixe.</p>
           <a className={`${btn.secondary} mt-4 w-full`} href={`https://wa.me/${studioWhatsapp}`} target="_blank" rel="noreferrer">
             Chamar no WhatsApp
@@ -310,7 +400,7 @@ function SlotPicker({
                   aria-label={`${l.long}${free ? `, ${d.times.length} horários` : ", sem horários"}`}
                   disabled={!free}
                   onClick={() => onPick(d.date, null)}
-                  className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-xl border py-2.5 transition ${
+                  className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-lg border py-2.5 transition ${
                     on
                       ? "border-brand bg-brand text-white"
                       : free
@@ -318,8 +408,8 @@ function SlotPicker({
                         : "border-transparent bg-transparent text-muted/50 line-through"
                   }`}
                 >
-                  <span className="text-xs font-semibold uppercase">{l.wd}</span>
-                  <span className="text-xl font-bold leading-tight">{l.day}</span>
+                  <span className="text-xs font-medium uppercase">{l.wd}</span>
+                  <span className="text-xl font-medium leading-tight">{l.day}</span>
                   <span className="text-xs">{l.month}</span>
                 </button>
               );
@@ -328,10 +418,10 @@ function SlotPicker({
 
           {date ? (
             <div className="mt-5" aria-live="polite">
-              <p className="font-semibold first-letter:uppercase">{dayLabel(date).long}</p>
+              <p className="font-medium first-letter:uppercase">{dayLabel(date).long}</p>
               {periods.map((p) => (
                 <div key={p.label} className="mt-3">
-                  <p className="mb-2 text-sm font-semibold text-muted">{p.label}</p>
+                  <p className="mb-2 text-sm font-medium text-muted">{p.label}</p>
                   <div className="grid grid-cols-4 gap-2">
                     {p.times.map((t) => (
                       <button
@@ -339,7 +429,7 @@ function SlotPicker({
                         type="button"
                         aria-pressed={t === time}
                         onClick={() => onPick(date, t)}
-                        className={`min-h-12 rounded-xl border text-base font-semibold transition ${
+                        className={`min-h-12 rounded-lg border text-base font-medium transition ${
                           t === time ? "border-brand bg-brand text-white" : "border-line bg-surface hover:border-brand"
                         }`}
                       >
@@ -400,7 +490,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
 
   return (
     <section>
-      <h1 className="text-[1.6rem] font-bold leading-tight">
+      <h1 className="font-serif text-[2.3rem] leading-[1.05]">
         {mode === "login" ? "Que bom te ver de novo" : mode === "register" ? "Primeira vez por aqui" : "Seus dados"}
       </h1>
       <p className="mt-1 mb-5 text-muted">
@@ -428,7 +518,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
               aria-invalid={Boolean(fields.phone)}
             />
           </div>
-          {fields.phone ? <p className="mt-1 text-sm font-semibold text-alert">{fields.phone}</p> : null}
+          {fields.phone ? <p className="mt-1 text-sm font-medium text-alert">{fields.phone}</p> : null}
         </div>
 
         {mode === "register" ? (
@@ -445,7 +535,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
               onChange={(e) => setName(e.target.value)}
               aria-invalid={Boolean(fields.name)}
             />
-            {fields.name ? <p className="mt-1 text-sm font-semibold text-alert">{fields.name}</p> : null}
+            {fields.name ? <p className="mt-1 text-sm font-medium text-alert">{fields.name}</p> : null}
           </div>
         ) : null}
 
@@ -465,7 +555,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
               onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
               aria-invalid={Boolean(fields.pin)}
             />
-            {fields.pin ? <p className="mt-1 text-sm font-semibold text-alert">{fields.pin}</p> : null}
+            {fields.pin ? <p className="mt-1 text-sm font-medium text-alert">{fields.pin}</p> : null}
             {mode === "register" ? <p className="mt-1.5 text-sm text-muted">Anote ou escolha um fácil de lembrar.</p> : null}
           </div>
         ) : null}
@@ -485,19 +575,19 @@ function TermStep({ studio, onDone }: { studio: Studio; onDone: () => Promise<vo
   const [pending, start] = useTransition();
   return (
     <section>
-      <h1 className="text-[1.6rem] font-bold leading-tight">Termo de consentimento</h1>
+      <h1 className="font-serif text-[2.3rem] leading-[1.05]">Termo de consentimento</h1>
       <p className="mt-1 mb-4 text-muted">Leia com calma. Para seguir com o agendamento, é preciso aceitar.</p>
       <div className="max-h-[52vh] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface p-5" tabIndex={0}>
         <TermText studio={studio.studio} professional={studio.professional} whatsapp={studio.whatsappFmt} />
       </div>
-      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-4">
+      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-4">
         <input
           type="checkbox"
           className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-brand)]"
           checked={checked}
           onChange={(e) => setChecked(e.target.checked)}
         />
-        <span className="font-semibold leading-snug">{TERM_CHECKBOX}</span>
+        <span className="font-medium leading-snug">{TERM_CHECKBOX}</span>
       </label>
       <div className="mt-4 space-y-3">
         <ErrorBox>{error}</ErrorBox>
@@ -526,6 +616,7 @@ function ConfirmStep({
   date,
   time,
   me,
+  addonIds,
   studio,
   onBooked,
   onSlotTaken,
@@ -534,6 +625,7 @@ function ConfirmStep({
   date: string;
   time: string;
   me: NonNullable<Me>;
+  addonIds: string[];
   studio: Studio;
   onBooked: () => void;
   onSlotTaken: () => void;
@@ -543,7 +635,7 @@ function ConfirmStep({
   const taken = error.includes("ocupado");
   return (
     <section>
-      <h1 className="text-[1.6rem] font-bold leading-tight">Confira e confirme</h1>
+      <h1 className="font-serif text-[2.3rem] leading-[1.05]">Confira e confirme</h1>
       <dl className="mt-5 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
         {[
           ["Serviço", service.name],
@@ -556,11 +648,11 @@ function ConfirmStep({
         ].map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 px-4 py-3">
             <dt className="text-muted">{k}</dt>
-            <dd className="text-right font-semibold first-letter:uppercase">{v}</dd>
+            <dd className="text-right font-medium first-letter:uppercase">{v}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-sm text-muted">Pagamento no estúdio, no dia do atendimento.</p>
+      <p className="mt-3 text-sm text-muted">Pagamento no estúdio, no dia do atendimento. Aceitamos Pix.</p>
       <div className="mt-5 space-y-3">
         <ErrorBox>{error}</ErrorBox>
         {taken ? (
@@ -574,7 +666,7 @@ function ConfirmStep({
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const r = await bookAppointment({ serviceId: service.id, date, time });
+                const r = await bookAppointment({ serviceId: service.id, addonIds, date, time });
                 if (!r.ok) return setError(r.error);
                 onBooked();
               })
@@ -601,9 +693,9 @@ function Done({ service, date, time, studio, name }: { service: Service; date: s
       <div className="mx-auto mt-4 flex h-16 w-16 items-center justify-center rounded-full bg-brand-soft text-3xl text-brand" aria-hidden>
         ✓
       </div>
-      <h1 className="mt-4 text-[1.6rem] font-bold leading-tight">Horário confirmado!</h1>
+      <h1 className="mt-4 font-serif text-[2.3rem] leading-[1.05]">Horário confirmado!</h1>
       <p className="mt-2 text-lg">
-        <span className="font-semibold">{service.name}</span>
+        <span className="font-medium">{service.name}</span>
         <br />
         <span className="inline-block first-letter:uppercase">{dayLabel(date).long}, às {time}</span>
       </p>

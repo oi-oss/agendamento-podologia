@@ -15,10 +15,10 @@ type Settings = {
   max_days_ahead: number;
   cancel_limit_hours: number;
 };
-type Service = { id: string; name: string; description: string; duration_min: number; price_cents: number; active: boolean; sort: number };
+type Service = { id: string; name: string; description: string; duration_min: number; price_cents: number; active: boolean; sort: number; kind: "manicure" | "podologia"; is_addon: boolean };
 
 function Saved({ show }: { show: boolean }) {
-  return show ? <span className="text-[0.95rem] font-semibold text-brand">✓ Salvo</span> : null;
+  return show ? <span className="text-[0.95rem] text-accent underline decoration-1 underline-offset-4">✓ Salvo</span> : null;
 }
 
 export function SettingsForm({ initial }: { initial: Settings }) {
@@ -56,7 +56,7 @@ export function SettingsForm({ initial }: { initial: Settings }) {
       </div>
       <div>
         <label className={label} htmlFor="pn">
-          Nome da podóloga (aparece no termo)
+          Nome da profissional (aparece no termo)
         </label>
         <input id="pn" className={input} {...f("professional_name")} />
       </div>
@@ -117,11 +117,14 @@ export function ServicesEditor({ services }: { services: Service[] }) {
         editing === s.id ? (
           <ServiceForm key={s.id} service={s} onClose={() => setEditing(null)} />
         ) : (
-          <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
+          <div key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-line px-4 py-3">
             <div className="min-w-0">
-              <p className={`font-semibold ${s.active ? "" : "text-muted line-through"}`}>{s.name}</p>
+              <p className={`font-medium ${s.active ? "" : "text-muted line-through"}`}>{s.name}</p>
               <p className="text-sm text-muted">
                 {s.duration_min} min · {s.price_cents === 0 ? "Sem custo" : (s.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                {" · "}
+                {s.kind === "manicure" ? "manicure" : "podologia"}
+                {s.is_addon ? " · adicional" : ""}
                 {!s.active ? " · oculto" : ""}
               </p>
             </div>
@@ -150,13 +153,15 @@ function ServiceForm({ service, onClose, nextSort = 0 }: { service?: Service; on
     price: service ? (service.price_cents / 100).toFixed(2).replace(".", ",") : "",
     active: service?.active ?? true,
     sort: service?.sort ?? nextSort,
+    kind: service?.kind ?? ("manicure" as "manicure" | "podologia"),
+    is_addon: service?.is_addon ?? false,
   });
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
     <form
-      className="space-y-3 rounded-xl border border-brand/40 bg-brand-soft/30 p-4"
+      className="space-y-3 rounded-lg border border-line bg-brand-soft/50 p-4"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -184,7 +189,7 @@ function ServiceForm({ service, onClose, nextSort = 0 }: { service?: Service; on
           <label className={label} htmlFor="svt">
             Duração (min)
           </label>
-          <input id="svt" type="number" min={5} max={480} step={5} className={input} value={v.duration_min} onChange={(e) => setV({ ...v, duration_min: Number(e.target.value) })} />
+          <input id="svt" type="number" min={1} max={480} step={5} className={input} value={v.duration_min} onChange={(e) => setV({ ...v, duration_min: Number(e.target.value) })} />
         </div>
         <div>
           <label className={label} htmlFor="svp">
@@ -199,8 +204,21 @@ function ServiceForm({ service, onClose, nextSort = 0 }: { service?: Service; on
           <input id="svo" type="number" className={input} value={v.sort} onChange={(e) => setV({ ...v, sort: Number(e.target.value) })} />
         </div>
       </div>
-      <label className="flex items-center gap-3 font-semibold">
-        <input type="checkbox" className="h-5 w-5 accent-[var(--color-brand)]" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />
+      <div>
+        <label className={label} htmlFor="svk">
+          Tipo
+        </label>
+        <select id="svk" className={input} value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as "manicure" | "podologia" })}>
+          <option value="manicure">Manicure (pede só a ficha curta)</option>
+          <option value="podologia">Podologia (pede a ficha completa)</option>
+        </select>
+      </div>
+      <label className="flex items-center gap-3 font-medium">
+        <input type="checkbox" className="h-5 w-5 accent-[var(--color-ink)]" checked={v.is_addon} onChange={(e) => setV({ ...v, is_addon: e.target.checked })} />
+        É um adicional (escolhido junto com outro serviço, ex.: francesinha)
+      </label>
+      <label className="flex items-center gap-3 font-medium">
+        <input type="checkbox" className="h-5 w-5 accent-[var(--color-ink)]" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />
         Aparece para as clientes
       </label>
       <ErrorBox>{error}</ErrorBox>
@@ -233,9 +251,9 @@ export function HoursEditor({ hours }: { hours: { weekday: number; start_time: s
       {WEEKDAYS.map((name, wd) => {
         const idx = rows.map((r, i) => ({ r, i })).filter((x) => x.r.weekday === wd);
         return (
-          <div key={wd} className="rounded-xl border border-line p-3">
+          <div key={wd} className="rounded-lg border border-line p-3">
             <div className="flex items-center justify-between">
-              <p className="font-semibold">{name}</p>
+              <p className="font-medium">{name}</p>
               {idx.length === 0 ? <Badge>Fechado</Badge> : null}
             </div>
             {idx.map(({ r, i }) => (
@@ -246,7 +264,7 @@ export function HoursEditor({ hours }: { hours: { weekday: number; start_time: s
                 <button
                   type="button"
                   aria-label="Remover intervalo"
-                  className="h-11 w-11 shrink-0 rounded-xl border border-line text-lg text-muted hover:text-alert"
+                  className="h-11 w-11 shrink-0 rounded-lg border border-line text-lg text-muted hover:text-alert"
                   onClick={() => {
                     setSaved(false);
                     setRows(rows.filter((_, j) => j !== i));
@@ -258,7 +276,7 @@ export function HoursEditor({ hours }: { hours: { weekday: number; start_time: s
             ))}
             <button
               type="button"
-              className="mt-2 text-sm font-semibold text-brand"
+              className="mt-2 text-sm text-accent underline decoration-1 underline-offset-4"
               onClick={() => {
                 setSaved(false);
                 setRows([...rows, { weekday: wd, start: idx.length ? "13:00" : "09:00", end: idx.length ? "18:00" : "12:00" }]);
@@ -320,7 +338,7 @@ export function GoogleBox({ configured }: { configured: boolean }) {
           {pending ? "Testando…" : "Testar e sincronizar agora"}
         </button>
       ) : null}
-      {msg ? <p className={`text-[0.95rem] font-semibold ${msg.ok ? "text-brand" : "text-alert"}`}>{msg.text}</p> : null}
+      {msg ? <p className={`text-[0.95rem] font-medium ${msg.ok ? "text-brand" : "text-alert"}`}>{msg.text}</p> : null}
     </div>
   );
 }

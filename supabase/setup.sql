@@ -1,6 +1,4 @@
--- COLE TUDO ISTO NO SUPABASE: SQL Editor > New query > Run. Roda uma vez só, num projeto novo.
 create schema if not exists extensions;
-
 -- Estúdio de podologia: schema inicial
 -- Todos os dados são acessados só pelo servidor do app (conexão Postgres direta).
 -- RLS ligado em todas as tabelas, sem policies: a chave pública (anon) do Supabase não lê nada.
@@ -29,7 +27,7 @@ create table public.services (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   description text not null default '',
-  duration_min int not null check (duration_min between 5 and 480),
+  duration_min int not null check (duration_min between 1 and 480),
   price_cents int not null default 0 check (price_cents >= 0),
   active boolean not null default true,
   sort int not null default 0,
@@ -159,28 +157,47 @@ end $$;
 
 insert into public.settings (id) values (1) on conflict do nothing;
 
--- DADOS DE EXEMPLO. Troque pelos reais no painel (Configurações) ou edite aqui antes de rodar.
--- Valores em centavos: 15000 = R$ 150,00.
+-- Tipos de serviço, adicionais e ficha em dois níveis (manicure / podologia)
+
+-- manicure: só pede a ficha curta; podologia: pede a ficha completa
+alter table public.services add column kind text not null default 'podologia' check (kind in ('manicure', 'podologia'));
+-- adicional: só pode ser escolhido junto com um serviço principal (ex.: francesinha)
+alter table public.services add column is_addon boolean not null default false;
+
+alter table public.anamneses add column level text not null default 'podologia' check (level in ('manicure', 'podologia'));
+
+alter table public.appointments add column kind text not null default 'podologia' check (kind in ('manicure', 'podologia'));
+-- serviços que compõem o horário: [{ "id": "...", "name": "...", "min": 60, "cents": 5000 }]
+alter table public.appointments add column items jsonb not null default '[]'::jsonb;
+
+-- DADOS INICIAIS. Troque pelos reais no painel (Ajustes) ou edite aqui antes de rodar.
+-- Valores em centavos: 5000 = R$ 50,00.
 
 update public.settings set
-  studio_name = 'Estúdio de Podologia',
-  professional_name = 'Nome da Podóloga',
-  address = 'Rua Exemplo, 123, sala 4, São Paulo, SP',
-  whatsapp = '5511900000000',
+  studio_name = 'Paula Tomé Manicure & Podologia',
+  professional_name = 'Paula Tomé',
+  address = '',
+  whatsapp = '5511968524596',
   slot_step_min = 30,
   min_notice_hours = 2,
   max_days_ahead = 45,
   cancel_limit_hours = 12
 where id = 1;
 
-insert into public.services (name, description, duration_min, price_cents, sort) values
-  ('Podologia completa', 'Corte técnico, desbaste de calos e calosidades, limpeza e hidratação.', 60, 15000, 1),
-  ('Unha encravada', 'Tratamento da unha encravada, com orientação de cuidados em casa.', 45, 12000, 2),
-  ('Avaliação podológica', 'Primeira consulta para entender a queixa e montar o tratamento.', 30, 8000, 3),
-  ('Spa dos pés', 'Esfoliação, hidratação profunda e massagem relaxante.', 50, 13000, 4),
-  ('Retorno', 'Acompanhamento de tratamento em andamento.', 30, 0, 5);
+-- kind: 'manicure' pede só a ficha curta; 'podologia' pede a ficha completa.
+-- is_addon: adicional, escolhido junto com um serviço principal.
+insert into public.services (name, description, duration_min, price_cents, kind, is_addon, sort) values
+  ('Pé', 'Cutilagem, lixamento e esmaltação dos pés.', 60, 5000, 'manicure', false, 1),
+  ('Mão', 'Cutilagem, lixamento e esmaltação das mãos.', 60, 4000, 'manicure', false, 2),
+  ('Pé e mão', 'Pé e mão no mesmo horário.', 150, 7500, 'manicure', false, 3),
+  ('Spa dos pés com massagem', 'Escalda-pés, esfoliação, hidratação e massagem relaxante.', 30, 6000, 'manicure', false, 4),
+  ('Unha encravada', 'Tratamento da unha encravada, com orientação de cuidados em casa.', 30, 8000, 'podologia', false, 5),
+  ('Colocação de órtese', 'Órtese para corrigir a curvatura da unha.', 15, 7000, 'podologia', false, 6),
+  ('Francesinha', 'Acabamento francês na esmaltação.', 10, 500, 'manicure', true, 10),
+  ('Tratamento de alta frequência', 'Para micose e verruga plantar.', 10, 1500, 'podologia', true, 11),
+  ('Jato de plasma para micose', 'Aplicação no local da micose.', 5, 2500, 'podologia', true, 12);
 
--- Terça a sexta: 9h–12h e 13h–18h. Sábado: 9h–13h.
+-- Terça a sexta: 9h–12h e 13h–18h. Sábado: 9h–13h. (exemplo, ajuste no painel)
 insert into public.working_hours (weekday, start_time, end_time)
 select d, t.s, t.e
 from unnest(array[2,3,4,5]) as d,

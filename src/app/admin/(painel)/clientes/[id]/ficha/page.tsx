@@ -18,7 +18,7 @@ export default async function AdminFicha({ params }: PageProps<"/admin/clientes/
         ← {c.name}
       </Link>
       <PageTitle sub="Salvar cria uma versão nova. As anteriores ficam no histórico.">Ficha de {c.name}</PageTitle>
-      <AdminAnamneseForm clientId={id} initial={an?.data ?? null} needsConsent={!consent} />
+      <AdminAnamneseForm clientId={id} initial={an?.data ?? null} needsConsent={!consent} level={an?.level ?? "podologia"} />
     </div>
   );
 }

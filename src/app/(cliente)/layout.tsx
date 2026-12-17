@@ -8,11 +8,11 @@ export default async function ClienteLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-4">
-          <Link href="/" className="font-bold tracking-tight">
+        <div className="mx-auto flex h-16 max-w-xl items-center justify-between gap-3 px-4">
+          <Link href="/" className="min-w-0 font-serif text-[1.15rem] leading-[1.1] sm:text-[1.35rem]">
             {s.studio_name}
           </Link>
-          <Link href={clientId ? "/minha-conta" : "/entrar"} className="rounded-lg px-3 py-2 text-[0.95rem] font-semibold text-brand hover:bg-brand-soft">
+          <Link href={clientId ? "/minha-conta" : "/entrar"} className="shrink-0 whitespace-nowrap rounded-full border border-ink/20 px-4 py-1.5 text-[0.9rem] hover:border-ink">
             {clientId ? "Meus horários" : "Entrar"}
           </Link>
         </div>
@@ -23,7 +23,7 @@ export default async function ClienteLayout({ children }: LayoutProps<"/">) {
         {s.whatsapp ? (
           <p className="mt-1">
             Dúvidas?{" "}
-            <a className="font-semibold text-brand underline-offset-2 hover:underline" href={waLink(s.whatsapp)} target="_blank" rel="noreferrer">
+            <a className="text-accent underline decoration-1 underline-offset-4" href={waLink(s.whatsapp)} target="_blank" rel="noreferrer">
               WhatsApp {fmtPhone(s.whatsapp)}
             </a>
           </p>

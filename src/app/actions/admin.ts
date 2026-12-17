@@ -16,8 +16,8 @@ import {
   tooManyAttempts,
 } from "@/lib/session";
 import { normalizePhone } from "@/lib/format";
-import { getService, getSettings, isUuid } from "@/lib/data";
-import { cleanAnamnese } from "@/content/anamnese";
+import { getSettings, isUuid, resolveBooking } from "@/lib/data";
+import { cleanAnamnese, type Level } from "@/content/anamnese";
 import { TERM_VERSION, termPlainText, termVars } from "@/content/termo";
 import { isDateISO, zonedToUtc } from "@/lib/time";
 import { syncAppointment, syncBlockCreate, syncBlockDelete, syncPending, testGoogle } from "@/lib/gcal";
@@ -82,21 +82,21 @@ export async function saveAppointmentNotes(id: string, notes: string): Promise<R
   return { ok: true };
 }
 
-/** Agendamento feito pela podóloga (ex.: cliente ligou). Pode ser fora do horário padrão, mas nunca sobreposto. */
-export async function adminBook(input: { clientId: string; serviceId: string; date: string; time: string }): Promise<Result> {
+/** Agendamento feito pela profissional (ex.: cliente ligou). Pode ser fora do horário padrão, mas nunca sobreposto. */
+export async function adminBook(input: { clientId: string; serviceId: string; addonIds?: string[]; date: string; time: string }): Promise<Result> {
   const admin = await requireAdmin();
   if (!isUuid(input.clientId) || !isDateISO(input.date) || !/^\d{2}:\d{2}$/.test(input.time))
     return { ok: false, error: "Preencha cliente, serviço, dia e horário." };
-  const service = await getService(input.serviceId);
-  if (!service) return { ok: false, error: "Escolha o serviço." };
+  const booking = await resolveBooking(input.serviceId, input.addonIds ?? [], true);
+  if (!booking) return { ok: false, error: "Escolha o serviço." };
   const startsAt = zonedToUtc(input.date, input.time);
-  const endsAt = new Date(startsAt.getTime() + service.duration_min * 60_000);
+  const endsAt = new Date(startsAt.getTime() + booking.minutes * 60_000);
   try {
     const id = await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(7300001)`;
       const [row] = await tx<{ id: string }[]>`
-        insert into appointments (client_id, service_id, service_name, price_cents, starts_at, ends_at, created_by)
-        values (${input.clientId}, ${service.id}, ${service.name}, ${service.price_cents}, ${startsAt}, ${endsAt}, 'admin')
+        insert into appointments (client_id, service_id, service_name, price_cents, starts_at, ends_at, created_by, kind, items)
+        values (${input.clientId}, ${booking.main.id}, ${booking.name}, ${booking.cents}, ${startsAt}, ${endsAt}, 'admin', ${booking.kind}, ${sql.json(booking.items)})
         returning id`;
       return row.id;
     });
@@ -204,11 +204,12 @@ export async function deleteClient(id: string, confirmName: string): Promise<Res
   redirect("/admin/clientes");
 }
 
-/** Ficha preenchida pela podóloga no atendimento presencial (com aceite presencial do termo). */
-export async function saveAnamneseAdmin(clientId: string, raw: unknown, consentGiven: boolean): Promise<Result> {
+/** Ficha preenchida pela profissional no atendimento presencial (com aceite presencial do termo). */
+export async function saveAnamneseAdmin(clientId: string, raw: unknown, consentGiven: boolean, levelRaw: Level = "podologia"): Promise<Result> {
   const admin = await requireAdmin();
   if (!isUuid(clientId)) return { ok: false, error: "Inválido." };
-  const r = cleanAnamnese(raw);
+  const level: Level = levelRaw === "manicure" ? "manicure" : "podologia";
+  const r = cleanAnamnese(raw, level);
   if (!r.ok) return { ok: false, error: "Faltam respostas.", fields: r.errors };
   const [has] = await sql`select 1 from consents where client_id = ${clientId} and term_version = ${TERM_VERSION}`;
   if (!has) {
@@ -218,8 +219,8 @@ export async function saveAnamneseAdmin(clientId: string, raw: unknown, consentG
     await sql`insert into consents (client_id, term_version, term_sha256, channel, recorded_by)
               values (${clientId}, ${TERM_VERSION}, ${sha256(text)}, 'presencial', ${admin.email})`;
   }
-  await sql`insert into anamneses (client_id, data_enc, filled_by, status, reviewed_at, reviewed_by)
-            values (${clientId}, ${encryptJson(r.data)}, 'admin', 'revisada', now(), ${admin.email})`;
+  await sql`insert into anamneses (client_id, data_enc, filled_by, status, reviewed_at, reviewed_by, level)
+            values (${clientId}, ${encryptJson(r.data)}, 'admin', 'revisada', now(), ${admin.email}, ${level})`;
   await audit(`admin:${admin.email}`, "anamnese_preenchida", clientId);
   revalidatePath(`/admin/clientes/${clientId}`);
   return { ok: true };
@@ -256,7 +257,7 @@ export async function saveSettings(input: {
   const n = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
   await sql`update settings set
     studio_name = ${input.studio_name.trim().slice(0, 80) || "Estúdio de Podologia"},
-    professional_name = ${input.professional_name.trim().slice(0, 80) || "Podóloga"},
+    professional_name = ${input.professional_name.trim().slice(0, 80) || "Profissional"},
     address = ${input.address.trim().slice(0, 200)},
     whatsapp = ${wa},
     slot_step_min = ${n(input.slot_step_min, 5, 120)},
@@ -277,22 +278,27 @@ export async function saveService(input: {
   price: string; // "150,00"
   active: boolean;
   sort: number;
+  kind: Level;
+  is_addon: boolean;
 }): Promise<Result> {
   await requireAdmin();
   const name = input.name.trim().slice(0, 80);
+  const kind: Level = input.kind === "manicure" ? "manicure" : "podologia";
+  const isAddon = Boolean(input.is_addon);
   const duration = Math.round(Number(input.duration_min));
   const priceNum = Number(String(input.price).replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, ""));
   if (!name) return { ok: false, error: "Escreva o nome do serviço." };
-  if (!(duration >= 5 && duration <= 480)) return { ok: false, error: "Duração entre 5 e 480 minutos." };
+  if (!(duration >= 1 && duration <= 480)) return { ok: false, error: "Duração entre 1 e 480 minutos." };
   if (!(priceNum >= 0)) return { ok: false, error: "Confira o preço." };
   const cents = Math.round(priceNum * 100);
   const sort = Math.round(Number(input.sort) || 0);
   if (input.id && isUuid(input.id)) {
     await sql`update services set name = ${name}, description = ${input.description.trim().slice(0, 300)},
-      duration_min = ${duration}, price_cents = ${cents}, active = ${input.active}, sort = ${sort} where id = ${input.id}`;
+      duration_min = ${duration}, price_cents = ${cents}, active = ${input.active}, sort = ${sort},
+      kind = ${kind}, is_addon = ${isAddon} where id = ${input.id}`;
   } else {
-    await sql`insert into services (name, description, duration_min, price_cents, active, sort)
-      values (${name}, ${input.description.trim().slice(0, 300)}, ${duration}, ${cents}, ${input.active}, ${sort})`;
+    await sql`insert into services (name, description, duration_min, price_cents, active, sort, kind, is_addon)
+      values (${name}, ${input.description.trim().slice(0, 300)}, ${duration}, ${cents}, ${input.active}, ${sort}, ${kind}, ${isAddon})`;
   }
   revalidatePath("/", "layout");
   return { ok: true };

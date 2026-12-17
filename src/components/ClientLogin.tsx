@@ -68,13 +68,13 @@ export function ClientLogin({ whatsapp }: { whatsapp: string }) {
       </button>
       <p className="text-center text-[0.95rem] text-muted">
         Esqueceu o código?{" "}
-        <a className="font-semibold text-brand" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent("Olá! Esqueci meu código do app de agendamento.")}`} target="_blank" rel="noreferrer">
+        <a className="text-accent underline decoration-1 underline-offset-4" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent("Olá! Esqueci meu código do app de agendamento.")}`} target="_blank" rel="noreferrer">
           Peça um novo pelo WhatsApp
         </a>
       </p>
       <p className="text-center text-[0.95rem] text-muted">
         Primeira vez?{" "}
-        <Link className="font-semibold text-brand" href="/agendar">
+        <Link className="text-accent underline decoration-1 underline-offset-4" href="/agendar">
           Faça seu primeiro agendamento
         </Link>
       </p>

@@ -12,7 +12,7 @@ import {
   updateClientAdmin,
 } from "@/app/actions/admin";
 import { AnamneseForm } from "./AnamneseForm";
-import type { AnamneseData } from "@/content/anamnese";
+import { levelLabel, type AnamneseData, type Level } from "@/content/anamnese";
 import { TERM_CHECKBOX } from "@/content/termo";
 import { btn, input, label, ErrorBox } from "./ui";
 
@@ -125,7 +125,7 @@ export function ResetPin({ id, phone, name }: { id: string; phone: string; name:
   const [pending, start] = useTransition();
   if (pin)
     return (
-      <div className="w-full rounded-xl border border-brand/30 bg-brand-soft p-3">
+      <div className="w-full rounded-lg border border-line bg-brand-soft p-3">
         <p>
           Código novo: <strong className="text-xl tracking-widest">{pin}</strong>
         </p>
@@ -162,8 +162,8 @@ export function ReviewForm({ anamneseId }: { anamneseId: string }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
-    <div className="mt-4 space-y-2 rounded-xl border border-warn/30 bg-warn-soft p-4">
-      <label className="block font-semibold" htmlFor="rv">
+    <div className="mt-4 space-y-2 rounded-lg border border-warn/30 bg-warn-soft p-4">
+      <label className="block font-medium" htmlFor="rv">
         Notas da revisão (opcional, só você vê)
       </label>
       <textarea id="rv" className={input} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: confirmar glicemia no dia; evitar desbaste profundo" />
@@ -195,7 +195,7 @@ export function VisitNotes({ id, notes: n0 }: { id: string; notes: string }) {
     return (
       <div className="mt-1">
         {n0 ? <p className="whitespace-pre-wrap text-[0.95rem]">{n0}</p> : null}
-        <button type="button" className="mt-1 text-sm font-semibold text-brand" onClick={() => setOpen(true)}>
+        <button type="button" className="mt-1 text-sm text-accent underline decoration-1 underline-offset-4" onClick={() => setOpen(true)}>
           {n0 ? "Editar anotação" : "+ Anotar atendimento"}
         </button>
       </div>
@@ -218,7 +218,7 @@ export function VisitNotes({ id, notes: n0 }: { id: string; notes: string }) {
         >
           {pending ? "Salvando…" : "Salvar"}
         </button>
-        <button type="button" className="text-sm font-semibold text-muted" onClick={() => setOpen(false)}>
+        <button type="button" className="text-sm font-medium text-muted" onClick={() => setOpen(false)}>
           Cancelar
         </button>
       </div>
@@ -226,16 +226,43 @@ export function VisitNotes({ id, notes: n0 }: { id: string; notes: string }) {
   );
 }
 
-export function AdminAnamneseForm({ clientId, initial, needsConsent }: { clientId: string; initial: AnamneseData | null; needsConsent: boolean }) {
+export function AdminAnamneseForm({
+  clientId,
+  initial,
+  needsConsent,
+  level: level0,
+}: {
+  clientId: string;
+  initial: AnamneseData | null;
+  needsConsent: boolean;
+  level: Level;
+}) {
   const [consent, setConsent] = useState(false);
+  const [level, setLevel] = useState<Level>(level0);
   const router = useRouter();
   return (
+    <>
+    <div className="mb-4 grid grid-cols-2 gap-2" role="group" aria-label="Tipo de ficha">
+      {(["manicure", "podologia"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          aria-pressed={level === l}
+          onClick={() => setLevel(l)}
+          className={`min-h-12 rounded-full border px-3 text-[0.95rem] ${level === l ? "border-ink bg-ink text-white" : "border-line bg-surface"}`}
+        >
+          {levelLabel[l]}
+        </button>
+      ))}
+    </div>
     <AnamneseForm
+      key={level}
+      level={level}
       initial={initial}
       submitLabel="Salvar ficha"
       footer={
         needsConsent ? (
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-warn/30 bg-warn-soft p-4">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-warn/30 bg-warn-soft p-4">
             <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-brand)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span className="leading-snug">
               <strong>A cliente leu o termo e aceitou presencialmente.</strong> Texto: “{TERM_CHECKBOX}” O aceite fica registrado com data, hora e seu e-mail.
@@ -244,11 +271,12 @@ export function AdminAnamneseForm({ clientId, initial, needsConsent }: { clientI
         ) : null
       }
       onSubmit={async (d) => {
-        const r = await saveAnamneseAdmin(clientId, d, consent);
+        const r = await saveAnamneseAdmin(clientId, d, consent, level);
         if (r.ok) router.push(`/admin/clientes/${clientId}`);
         return r;
       }}
     />
+    </>
   );
 }
 
@@ -264,8 +292,8 @@ export function DeleteClient({ id, name }: { id: string; name: string }) {
       </button>
     );
   return (
-    <div className="space-y-2 rounded-xl border border-alert/30 bg-alert-soft p-4">
-      <p className="font-semibold">Isso apaga cadastro, ficha, aceite e histórico de {name}. Não dá para desfazer.</p>
+    <div className="space-y-2 rounded-lg border border-alert/30 bg-alert-soft p-4">
+      <p className="font-medium">Isso apaga cadastro, ficha, aceite e histórico de {name}. Não dá para desfazer.</p>
       <label className="block text-sm" htmlFor="dc">
         Para confirmar, digite o nome: <strong>{name}</strong>
       </label>

@@ -26,7 +26,7 @@ create table public.services (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   description text not null default '',
-  duration_min int not null check (duration_min between 5 and 480),
+  duration_min int not null check (duration_min between 1 and 480),
   price_cents int not null default 0 check (price_cents >= 0),
   active boolean not null default true,
   sort int not null default 0,
