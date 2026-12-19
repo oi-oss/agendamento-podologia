@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { sectionsFor, type AnamneseData, type Field, type Level } from "@/content/anamnese";
-import { btn, input, ErrorBox } from "./ui";
+import { btn, input, ErrorBox, seg } from "./ui";
 
 type Res = { ok: true } | { ok: false; error: string; fields?: Record<string, string> };
 
@@ -53,7 +53,7 @@ export function AnamneseForm({
   return (
     <form ref={formRef} onSubmit={submit} className="space-y-4" noValidate>
       {sectionsFor(level).map((s) => (
-        <fieldset key={s.id} className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
+        <fieldset key={s.id} className="rounded-[var(--radius-card)] bg-surface p-5">
           <legend className="sr-only">{s.title}</legend>
           <h2 className="text-[1.15rem] font-semibold leading-snug">{s.title}</h2>
           {s.intro ? <p className="mt-1 text-[0.95rem] text-muted">{s.intro}</p> : null}
@@ -99,20 +99,14 @@ function FieldView({
           {f.label}
         </p>
         {f.hint ? <p className="text-sm text-muted">{f.hint}</p> : null}
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className={`mt-2 ${seg.track} grid-cols-2 ${error ? "ring-1 ring-alert" : ""}`}>
           {(["sim", "nao"] as const).map((opt) => (
             <button
               key={opt}
               type="button"
               aria-pressed={v === opt}
               onClick={() => set(f.key, opt)}
-              className={`min-h-12 rounded-lg border text-base font-medium transition ${
-                v === opt
-                  ? opt === "sim"
-                    ? "border-brand bg-brand text-white"
-                    : "border-ink bg-ink text-white"
-                  : `bg-surface ${error ? "border-alert" : "border-line"} hover:border-brand`
-              }`}
+              className={`${seg.item} min-h-11 ${v === opt ? seg.on : seg.off}`}
             >
               {opt === "sim" ? "Sim" : "Não"}
             </button>
@@ -174,11 +168,8 @@ function FieldView({
               type="button"
               aria-pressed={on}
               onClick={() => toggle(opt)}
-              className={`min-h-11 rounded-full border px-4 text-[0.95rem] font-medium transition ${
-                on ? "border-brand bg-brand-soft text-brand-dark" : "border-line bg-surface hover:border-brand"
-              }`}
+              className={`min-h-11 rounded-[10px] px-4 text-[0.95rem] transition ${on ? "bg-ink font-medium text-white" : "bg-ink/[0.05] text-ink hover:bg-ink/10"}`}
             >
-              {on ? "✓ " : ""}
               {opt}
             </button>
           );

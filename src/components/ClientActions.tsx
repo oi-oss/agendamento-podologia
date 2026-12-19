@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { cancelMyAppointment, saveAnamnese } from "@/app/actions/cliente";
 import { AnamneseForm } from "./AnamneseForm";
 import type { AnamneseData, Level } from "@/content/anamnese";
-import { btn, ErrorBox } from "./ui";
+import { btn, ErrorBox, textAction } from "./ui";
 
 export function CancelMine({ id, label }: { id: string; label: string }) {
   const [confirm, setConfirm] = useState(false);
@@ -14,12 +14,12 @@ export function CancelMine({ id, label }: { id: string; label: string }) {
   const router = useRouter();
   if (!confirm)
     return (
-      <button type="button" className={btn.small} onClick={() => setConfirm(true)}>
+      <button type="button" className={`${textAction} text-alert`} onClick={() => setConfirm(true)}>
         Cancelar
       </button>
     );
   return (
-    <div className="mt-3 w-full space-y-2 rounded-lg bg-alert-soft p-3">
+    <div className="mb-2 mt-1 w-full space-y-2 rounded-[10px] bg-alert-soft p-3">
       <p className="text-[0.95rem] font-medium">Cancelar {label}?</p>
       <ErrorBox>{error}</ErrorBox>
       <div className="flex gap-2">
@@ -50,7 +50,7 @@ export function MyAnamneseForm({ initial, level }: { initial: AnamneseData | nul
   const [saved, setSaved] = useState(false);
   if (saved)
     return (
-      <div className="rounded-[var(--radius-card)] border border-line bg-brand-soft p-5">
+      <div className="rounded-[var(--radius-card)] bg-brand-soft p-5">
         <p className="font-medium">Ficha atualizada. Ela será revisada antes do seu próximo horário.</p>
         <button type="button" className={`${btn.primary} mt-4 w-full`} onClick={() => router.push("/minha-conta")}>
           Voltar para meus horários

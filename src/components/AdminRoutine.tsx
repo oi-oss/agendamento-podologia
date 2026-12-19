@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { markSent, waitlistAction } from "@/app/actions/admin";
-import { btn } from "./ui";
+import { textAction } from "./ui";
 
 /** Abre o WhatsApp com a mensagem pronta e marca como enviado. */
 export function SendReminder({ id, href, sent }: { id: string; href: string; sent: boolean }) {
@@ -15,7 +15,7 @@ export function SendReminder({ id, href, sent }: { id: string; href: string; sen
       target="_blank"
       rel="noreferrer"
       aria-disabled={pending}
-      className={`${btn.small} shrink-0 ${sent ? "text-muted" : ""}`}
+      className={`${textAction} shrink-0 ${sent ? "text-muted" : "text-accent"}`}
       onClick={() =>
         start(async () => {
           await markSent(id, "lembrete");
@@ -37,12 +37,12 @@ export function WaitActions({ id, href, contacted }: { id: string; href: string;
       router.refresh();
     });
   return (
-    <div className="flex shrink-0 gap-2">
-      <a href={href} target="_blank" rel="noreferrer" className={btn.small} onClick={() => act("chamada")}>
+    <div className="flex shrink-0 gap-3">
+      <a href={href} target="_blank" rel="noreferrer" className={`${textAction} text-accent`} onClick={() => act("chamada")}>
         {contacted ? "Chamar de novo" : "Chamar"}
       </a>
-      <button type="button" className={`${btn.small} text-muted`} disabled={pending} onClick={() => act("remover")} aria-label="Remover da lista">
-        ×
+      <button type="button" className={`${textAction} text-muted`} disabled={pending} onClick={() => act("remover")}>
+        Remover
       </button>
     </div>
   );

@@ -51,7 +51,7 @@ export default async function Home() {
       ) : null}
       <p className="mt-8 text-center text-[0.95rem] text-muted">
         Já agendou antes?{" "}
-        <Link href="/minha-conta" className="text-ink underline underline-offset-4">
+        <Link href="/minha-conta" className="font-medium text-accent hover:opacity-70">
           Ver ou cancelar meus horários
         </Link>
       </p>

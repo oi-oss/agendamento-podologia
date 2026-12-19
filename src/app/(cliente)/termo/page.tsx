@@ -11,7 +11,7 @@ export default async function TermoPage() {
   return (
     <div>
       <PageTitle sub={`Versão ${TERM_VERSION}`}>Termo de consentimento e privacidade</PageTitle>
-      <div className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
+      <div className="rounded-[var(--radius-card)] bg-surface p-5">
         <TermText {...termVars(s)} />
       </div>
     </div>

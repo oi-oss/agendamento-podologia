@@ -14,7 +14,7 @@ export default async function ClienteLayout({ children }: LayoutProps<"/">) {
             <BrandSymbol className="h-9 w-auto shrink-0" title="" />
             <Wordmark className="h-[15px] w-auto sm:h-[17px]" />
           </Link>
-          <Link href={clientId ? "/minha-conta" : "/entrar"} className="shrink-0 whitespace-nowrap rounded-full border border-ink/20 px-4 py-1.5 text-[0.875rem] font-medium hover:border-ink">
+          <Link href={clientId ? "/minha-conta" : "/entrar"} className="-mr-2 shrink-0 whitespace-nowrap rounded-[10px] px-2 py-2 text-[0.95rem] font-medium text-accent hover:bg-ink/5">
             {clientId ? "Meus horários" : "Entrar"}
           </Link>
         </div>
@@ -25,7 +25,7 @@ export default async function ClienteLayout({ children }: LayoutProps<"/">) {
         {s.whatsapp ? (
           <p className="mt-1">
             Dúvidas?{" "}
-            <a className="text-accent underline decoration-1 underline-offset-4" href={waLink(s.whatsapp)} target="_blank" rel="noreferrer">
+            <a className="font-medium text-accent hover:opacity-70" href={waLink(s.whatsapp)} target="_blank" rel="noreferrer">
               WhatsApp {fmtPhone(s.whatsapp)}
             </a>
           </p>

@@ -131,7 +131,7 @@ export function BookingWizard({
           <ol className="flex gap-1.5">
             {visible.map((v, i) => (
               <li key={v.id} className="flex-1">
-                <div className={`h-1.5 rounded-full ${i <= progressIndex ? "bg-brand" : "bg-line"}`} />
+                <div className={`h-[3px] rounded-[2px] ${i <= progressIndex ? "bg-brand" : "bg-ink/10"}`} />
                 <span className={`mt-1.5 block text-xs font-medium ${i === progressIndex ? "text-ink" : "text-muted"}`}>
                   {v.label}
                 </span>
@@ -401,7 +401,7 @@ function SlotPicker({
       ) : null}
 
       {days && !anyFree ? (
-        <div className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+        <div className="mt-6 rounded-[var(--radius-card)] bg-surface p-5">
           <p className="font-medium">Sem horários livres nos próximos dias.</p>
           <p className="mt-1 text-muted">Fale com o estúdio pelo WhatsApp que a gente encontra um encaixe.</p>
           <a className={`${btn.secondary} mt-4 w-full`} href={`https://wa.me/${studioWhatsapp}`} target="_blank" rel="noreferrer">
@@ -431,19 +431,19 @@ function SlotPicker({
                   aria-label={`${l.long}${free ? `, ${d.times.length} horários` : full ? ", lotado" : ", fechado"}`}
                   disabled={!free && !full}
                   onClick={() => onPick(d.date, null)}
-                  className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-lg border py-2.5 transition ${
+                  className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-xl py-2.5 transition ${
                     on
-                      ? "border-brand bg-brand text-white"
+                      ? "bg-brand text-white"
                       : free
-                        ? "border-line bg-surface hover:border-brand"
+                        ? "bg-surface hover:bg-brand-soft"
                         : full
-                          ? "border-dashed border-line bg-transparent text-muted"
-                          : "border-transparent bg-transparent text-muted/40"
+                          ? "bg-ink/[0.05] text-muted"
+                          : "bg-transparent text-muted/40"
                   }`}
                 >
                   <span className="text-xs font-medium uppercase">{l.wd}</span>
                   <span className="text-xl font-medium leading-tight">{l.day}</span>
-                  <span className="text-xs">{l.month}</span>
+                  <span className="text-xs">{full ? "lotado" : l.month}</span>
                 </button>
               );
             })}
@@ -463,8 +463,8 @@ function SlotPicker({
                         type="button"
                         aria-pressed={t === time}
                         onClick={() => onPick(date, t)}
-                        className={`min-h-12 rounded-lg border text-base font-medium transition ${
-                          t === time ? "border-brand bg-brand text-white" : "border-line bg-surface hover:border-brand"
+                        className={`min-h-12 rounded-[10px] text-base font-medium transition ${
+                          t === time ? "bg-brand text-white" : "bg-surface hover:bg-brand-soft"
                         }`}
                       >
                         {t}
@@ -500,7 +500,7 @@ function Waitlist({ days, service, me, highlight = false }: { days: string[]; se
   if (!days.length) return null;
   if (done)
     return (
-      <p className="mt-5 rounded-lg border border-line bg-surface px-4 py-3 text-[0.95rem]">
+      <p className="mt-5 rounded-[var(--radius-card)] bg-surface px-4 py-3 text-[0.95rem]">
         Pronto, você está na lista de espera de {dayLabel(day).long}. Se abrir vaga, a gente te chama no WhatsApp.
       </p>
     );
@@ -508,14 +508,14 @@ function Waitlist({ days, service, me, highlight = false }: { days: string[]; se
     return (
       <p className="mt-5 text-center text-[0.95rem] text-muted">
         Nenhum horário serve?{" "}
-        <button type="button" className="text-ink underline decoration-1 underline-offset-4" onClick={() => setOpen(true)}>
+        <button type="button" className="font-medium text-accent hover:opacity-70" onClick={() => setOpen(true)}>
           Entrar na lista de espera
         </button>
       </p>
     );
   return (
     <form
-      className="mt-5 space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4"
+      className="mt-5 space-y-3 rounded-[var(--radius-card)] bg-surface p-4"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -666,7 +666,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
             />
             {fields.pin ? <p className="mt-1 text-sm font-medium text-alert">{fields.pin}</p> : null}
             {mode === "register" ? (
-              <div className="mt-3 rounded-lg border border-line bg-brand-soft/60 px-4 py-3 text-[0.95rem] leading-snug">
+              <div className="mt-3 rounded-[10px] bg-brand-soft px-4 py-3 text-[0.95rem] leading-snug">
                 <p className="font-medium">Para que serve a senha</p>
                 <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted">
                   <li>Só você abre sua ficha de saúde, mesmo que alguém saiba seu WhatsApp.</li>
@@ -696,10 +696,10 @@ function TermStep({ studio, onDone }: { studio: Studio; onDone: () => Promise<vo
     <section>
       <h1 className="text-[1.65rem] font-semibold leading-tight">Termo de consentimento</h1>
       <p className="mt-1 mb-4 text-muted">Leia com calma. Para seguir com o agendamento, é preciso aceitar.</p>
-      <div className="max-h-[52vh] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface p-5" tabIndex={0}>
+      <div className="max-h-[52vh] overflow-y-auto rounded-[var(--radius-card)] bg-surface p-5" tabIndex={0}>
         <TermText studio={studio.studio} professional={studio.professional} whatsapp={studio.whatsappFmt} />
       </div>
-      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-4">
+      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] bg-surface p-4">
         <input
           type="checkbox"
           className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-brand)]"
@@ -757,7 +757,7 @@ function ConfirmStep({
   return (
     <section>
       <h1 className="text-[1.65rem] font-semibold leading-tight">{reschedule ? "Confirme a troca" : "Confira e confirme"}</h1>
-      <dl className="mt-5 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
+      <dl className="mt-5 divide-y divide-line rounded-[var(--radius-card)] bg-surface">
         {[
           ["Serviço", service.name],
           ...(reschedule ? [["Antes", reschedule.when]] : []),

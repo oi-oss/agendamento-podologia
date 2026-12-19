@@ -5,7 +5,7 @@ import { clientAppointments, getClient, getSettings, latestAnamnese, listConsent
 import { getClientId } from "@/lib/session";
 import { logoutClient } from "@/app/actions/cliente";
 import { CancelMine } from "@/components/ClientActions";
-import { Badge, btn, Card } from "@/components/ui";
+import { Badge, btn, Card, textAction } from "@/components/ui";
 import { brl, firstName, waLink } from "@/lib/format";
 import { fmtDateLong, fmtDateShort, fmtDateTime, fmtTime, nowMs } from "@/lib/time";
 
@@ -49,18 +49,20 @@ export default async function MinhaConta() {
                     <p className="text-lg">
                       às <strong className="font-medium">{fmtTime(a.starts_at)}</strong> · {a.service_name}
                     </p>
-                    <p className="text-sm text-muted">{brl(a.price_cents)}</p>
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-sm text-muted">{brl(a.price_cents)}</p>
+                      <a className="text-sm font-medium text-accent hover:opacity-70" href={`/api/agenda/${a.id}`}>
+                        Salvar na agenda
+                      </a>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-1">
                       {canCancel ? (
-                        <>
-                          <Link className={btn.small} href={`/agendar?remarcar=${a.id}`}>
-                            Trocar horário
-                          </Link>
-                          <CancelMine id={a.id} label={`${a.service_name} de ${fmtDateShort(a.starts_at)} às ${fmtTime(a.starts_at)}`} />
-                        </>
+                        <Link className={`${textAction} text-accent`} href={`/agendar?remarcar=${a.id}`}>
+                          Trocar horário
+                        </Link>
                       ) : (
                         <a
-                          className={btn.small}
+                          className={`${textAction} text-accent`}
                           href={waLink(s.whatsapp, `oi! preciso falar sobre meu horário de ${fmtDateShort(a.starts_at)} às ${fmtTime(a.starts_at)}.`)}
                           target="_blank"
                           rel="noreferrer"
@@ -68,9 +70,7 @@ export default async function MinhaConta() {
                           Trocar pelo WhatsApp
                         </a>
                       )}
-                      <a className={btn.small} href={`/api/agenda/${a.id}`}>
-                        Salvar na agenda
-                      </a>
+                      {canCancel ? <CancelMine id={a.id} label={`${a.service_name} de ${fmtDateShort(a.starts_at)} às ${fmtTime(a.starts_at)}`} /> : null}
                     </div>
                   </Card>
                 </li>
@@ -104,7 +104,7 @@ export default async function MinhaConta() {
       {past.length ? (
         <section>
           <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Histórico</h2>
-          <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
+          <ul className="divide-y divide-line rounded-[var(--radius-card)] bg-surface">
             {past.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div>
@@ -124,13 +124,13 @@ export default async function MinhaConta() {
         <h2 className="text-[1.15rem] font-semibold leading-snug text-ink">Privacidade</h2>
         {consents[0] ? (
           <p>
-            Você aceitou o <Link href="/termo" className="text-accent underline decoration-1 underline-offset-4">termo</Link> (versão {consents[0].term_version}) em{" "}
+            Você aceitou o <Link href="/termo" className="font-medium text-accent hover:opacity-70">termo</Link> (versão {consents[0].term_version}) em{" "}
             {fmtDateTime(consents[0].accepted_at)}.
           </p>
         ) : null}
         <p>
           Para pedir cópia, correção ou exclusão dos seus dados,{" "}
-          <a className="text-accent underline decoration-1 underline-offset-4" href={waLink(s.whatsapp, "Olá! Quero fazer um pedido sobre meus dados (LGPD).")} target="_blank" rel="noreferrer">
+          <a className="font-medium text-accent hover:opacity-70" href={waLink(s.whatsapp, "Olá! Quero fazer um pedido sobre meus dados (LGPD).")} target="_blank" rel="noreferrer">
             fale com o estúdio
           </a>
           .

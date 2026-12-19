@@ -4,7 +4,7 @@ import { clientsToCallBack, monthSummary, PAYMENT_LABEL } from "@/lib/data";
 import { brl, firstName, fmtPhone, waLink } from "@/lib/format";
 import { fmtDateShort, todayISO } from "@/lib/time";
 import { appUrl } from "@/lib/url";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, Chevron, PageTitle, textAction } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Resumo" };
 
@@ -29,34 +29,46 @@ export default async function ResumoPage({ searchParams }: PageProps<"/admin/res
     <div className="space-y-6">
       <PageTitle>Resumo</PageTitle>
       <div className="flex items-center justify-between gap-2">
-        <Link href={`/admin/resumo?m=${shift(ym, -1)}`} className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-xl" aria-label="Mês anterior">
-          ‹
+        <Link href={`/admin/resumo?m=${shift(ym, -1)}`} className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-ink/5" aria-label="Mês anterior">
+          <Chevron dir="left" />
         </Link>
         <div className="text-center">
           <p className="text-lg font-semibold first-letter:uppercase">
             {MONTHS[m - 1]} de {y}
           </p>
           {ym !== current ? (
-            <Link href="/admin/resumo" className="text-sm text-muted underline decoration-1 underline-offset-4">
+            <Link href="/admin/resumo" className="text-sm font-medium text-accent hover:opacity-70">
               Voltar para este mês
             </Link>
           ) : (
             <p className="text-sm text-muted">Só atendimentos marcados como atendida</p>
           )}
         </div>
-        <Link href={`/admin/resumo?m=${shift(ym, 1)}`} className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-xl" aria-label="Próximo mês">
-          ›
+        <Link href={`/admin/resumo?m=${shift(ym, 1)}`} className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-ink/5" aria-label="Próximo mês">
+          <Chevron />
         </Link>
       </div>
 
-      <section className="grid grid-cols-2 gap-3">
-        <Stat label="Faturamento" value={brl(sum.revenue)} big />
-        <Stat label="Atendimentos" value={String(sum.done)} big />
-        <Stat label="Valor médio" value={ticket ? brl(ticket) : "–"} />
-        <Stat label="Clientes novas" value={String(sum.newClients)} />
-        <Stat label="Faltas" value={total ? `${sum.noShow} (${noShowRate}%)` : "0"} />
-        <Stat label="Cancelamentos" value={`${sum.canceledClient + sum.canceledAdmin}`} hint={`${sum.canceledClient} pela cliente`} />
-      </section>
+      <Card>
+        <p className="text-sm text-muted">Faturamento</p>
+        <p className="mt-0.5 text-[2rem] font-semibold leading-tight tabular-nums">{brl(sum.revenue)}</p>
+        <p className="mt-1 text-[0.95rem] text-muted">
+          {sum.done} {sum.done === 1 ? "atendimento" : "atendimentos"}
+          {ticket ? ` · média de ${brl(ticket)}` : ""}
+        </p>
+        <dl className="mt-4 divide-y divide-line border-t border-line">
+          {[
+            ["Clientes novas", String(sum.newClients)],
+            ["Faltas", total ? `${sum.noShow} (${noShowRate}%)` : "0"],
+            ["Cancelamentos", `${sum.canceledClient + sum.canceledAdmin}${sum.canceledClient ? ` (${sum.canceledClient} pela cliente)` : ""}`],
+          ].map(([l, v]) => (
+            <div key={l} className="flex items-baseline justify-between gap-3 py-3">
+              <dt className="text-muted">{l}</dt>
+              <dd className="font-medium tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
 
       {sum.byMethod.length ? (
         <section>
@@ -122,7 +134,7 @@ export default async function ResumoPage({ searchParams }: PageProps<"/admin/res
                         {c.reason === "retorno" ? "Retorno" : "Sumida"} · {c.last_service}, {fmtDateShort(c.last_visit)} · {fmtPhone(c.phone)}
                       </p>
                     </div>
-                    <a href={waLink(c.phone, msg)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-ink/20 px-3.5 text-sm font-medium hover:border-ink">
+                    <a href={waLink(c.phone, msg)} target="_blank" rel="noreferrer" className={`${textAction} shrink-0 text-accent`}>
                       Chamar
                     </a>
                   </li>
@@ -132,16 +144,6 @@ export default async function ResumoPage({ searchParams }: PageProps<"/admin/res
           </Card>
         )}
       </section>
-    </div>
-  );
-}
-
-function Stat({ label, value, hint, big }: { label: string; value: string; hint?: string; big?: boolean }) {
-  return (
-    <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
-      <p className="text-sm text-muted">{label}</p>
-      <p className={`mt-1 font-semibold tabular-nums ${big ? "text-[1.45rem]" : "text-lg"}`}>{value}</p>
-      {hint ? <p className="text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }

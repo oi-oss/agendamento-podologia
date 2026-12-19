@@ -130,12 +130,12 @@ export function SettingsForm({ initial }: { initial: Settings }) {
 export function ServicesEditor({ services }: { services: Service[] }) {
   const [editing, setEditing] = useState<string | null>(null);
   return (
-    <div className="space-y-2">
+    <div className="divide-y divide-line">
       {services.map((s) =>
         editing === s.id ? (
           <ServiceForm key={s.id} service={s} onClose={() => setEditing(null)} />
         ) : (
-          <div key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-line px-4 py-3">
+          <div key={s.id} className="flex items-center justify-between gap-3 py-3 first:pt-0">
             <div className="min-w-0">
               <p className={`font-medium ${s.active ? "" : "text-muted line-through"}`}>{s.name}</p>
               <p className="text-sm text-muted">
@@ -147,16 +147,18 @@ export function ServicesEditor({ services }: { services: Service[] }) {
                 {!s.active ? " · oculto" : ""}
               </p>
             </div>
-            <button type="button" className={btn.small} onClick={() => setEditing(s.id)}>
+            <button type="button" className="min-h-11 shrink-0 px-1 text-[0.95rem] font-medium text-accent hover:opacity-70" onClick={() => setEditing(s.id)}>
               Editar
             </button>
           </div>
         ),
       )}
       {editing === "new" ? (
-        <ServiceForm onClose={() => setEditing(null)} nextSort={services.length + 1} />
+        <div className="pt-3">
+          <ServiceForm onClose={() => setEditing(null)} nextSort={services.length + 1} />
+        </div>
       ) : (
-        <button type="button" className={`${btn.secondary} w-full`} onClick={() => setEditing("new")}>
+        <button type="button" className="flex min-h-12 w-full items-center pt-1 text-[0.95rem] font-medium text-accent hover:opacity-70" onClick={() => setEditing("new")}>
           + Novo serviço
         </button>
       )}
@@ -181,7 +183,7 @@ function ServiceForm({ service, onClose, nextSort = 0 }: { service?: Service; on
   const router = useRouter();
   return (
     <form
-      className="space-y-3 rounded-lg border border-line bg-brand-soft/50 p-4"
+      className="space-y-3 rounded-[10px] bg-brand-soft/60 p-4"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -284,36 +286,38 @@ export function HoursEditor({ hours }: { hours: { weekday: number; start_time: s
     setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   };
   return (
-    <div className="space-y-4">
+    <div className="divide-y divide-line">
       {WEEKDAYS.map((name, wd) => {
         const idx = rows.map((r, i) => ({ r, i })).filter((x) => x.r.weekday === wd);
         return (
-          <div key={wd} className="rounded-lg border border-line p-3">
+          <div key={wd} className="py-3.5 first:pt-0">
             <div className="flex items-center justify-between">
               <p className="font-medium">{name}</p>
-              {idx.length === 0 ? <Badge>Fechado</Badge> : null}
+              {idx.length === 0 ? <span className="text-[0.95rem] text-muted">Fechado</span> : null}
             </div>
             {idx.map(({ r, i }) => (
               <div key={i} className="mt-2 flex items-center gap-2">
-                <input type="time" step={300} aria-label={`${name}: início`} className={`${input} min-h-11 py-2`} value={r.start} onChange={(e) => update(i, { start: e.target.value })} />
-                <span className="text-muted">até</span>
-                <input type="time" step={300} aria-label={`${name}: fim`} className={`${input} min-h-11 py-2`} value={r.end} onChange={(e) => update(i, { end: e.target.value })} />
+                <input type="time" step={300} aria-label={`${name}: início`} className={`${input} min-h-11 min-w-0 flex-1 px-3 py-2`} value={r.start} onChange={(e) => update(i, { start: e.target.value })} />
+                <span className="text-muted">–</span>
+                <input type="time" step={300} aria-label={`${name}: fim`} className={`${input} min-h-11 min-w-0 flex-1 px-3 py-2`} value={r.end} onChange={(e) => update(i, { end: e.target.value })} />
                 <button
                   type="button"
                   aria-label="Remover intervalo"
-                  className="h-11 w-11 shrink-0 rounded-lg border border-line text-lg text-muted hover:text-alert"
+                  className="flex h-11 w-7 shrink-0 items-center justify-center text-muted hover:text-alert"
                   onClick={() => {
                     setSaved(false);
                     setRows(rows.filter((_, j) => j !== i));
                   }}
                 >
-                  ×
+                  <svg viewBox="0 0 24 24" aria-hidden className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
                 </button>
               </div>
             ))}
             <button
               type="button"
-              className="mt-2 text-sm text-accent underline decoration-1 underline-offset-4"
+              className="mt-2 text-sm font-medium text-accent hover:opacity-70"
               onClick={() => {
                 setSaved(false);
                 setRows([...rows, { weekday: wd, start: idx.length ? "13:00" : "09:00", end: idx.length ? "18:00" : "12:00" }]);
@@ -453,7 +457,7 @@ function PushBoxInner({ publicKey }: { publicKey: string }) {
         aparelho que você usa.
       </p>
       {isIOS && !standalone ? (
-        <p className="rounded-lg border border-line bg-warn-soft px-4 py-3 text-[0.95rem] text-warn">
+        <p className="rounded-[10px] bg-warn-soft px-4 py-3 text-[0.95rem] text-warn">
           No iPhone, primeiro adicione o painel à tela de início: toque em Compartilhar › Adicionar à Tela de Início. Depois abra pelo ícone e
           volte aqui.
         </p>

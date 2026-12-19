@@ -13,7 +13,7 @@ import {
   findClients,
   setAppointmentStatus,
 } from "@/app/actions/admin";
-import { btn, input, label, ErrorBox } from "./ui";
+import { btn, input, label, ErrorBox, textAction } from "./ui";
 
 const PAY: { v: "pix" | "dinheiro" | "cartao" | "outro"; l: string }[] = [
   { v: "pix", l: "Pix" },
@@ -60,7 +60,7 @@ export function AppointmentActions({
 
   if (mode === "cancel")
     return (
-      <div className="mt-3 space-y-2 rounded-lg bg-alert-soft p-3">
+      <div className="mt-4 space-y-3 border-t border-line pt-4">
         <label className="block text-sm font-medium" htmlFor={`r-${id}`}>
           Cancelar horário de {name}? Motivo (opcional)
         </label>
@@ -79,7 +79,7 @@ export function AppointmentActions({
 
   if (mode === "pay")
     return (
-      <div className="mt-3 space-y-2 border-t border-line pt-3">
+      <div className="mt-4 space-y-3 border-t border-line pt-4">
         <p className="text-sm font-medium">Como {name} pagou?</p>
         <div className="grid grid-cols-4 gap-2">
           {PAY.map((p) => (
@@ -102,7 +102,7 @@ export function AppointmentActions({
 
   if (mode === "move")
     return (
-      <div className="mt-3 space-y-2 border-t border-line pt-3">
+      <div className="mt-4 space-y-3 border-t border-line pt-4">
         <p className="text-sm font-medium">Remarcar {name} para</p>
         <div className="grid grid-cols-2 gap-2">
           <input aria-label="Novo dia" type="date" className={input} value={d} onChange={(e) => setD(e.target.value)} />
@@ -110,7 +110,7 @@ export function AppointmentActions({
         </div>
         <ErrorBox>{error}</ErrorBox>
         <div className="flex gap-2">
-          <button type="button" className={btn.primary} disabled={pending} onClick={() => run(() => adminReschedule(id, d, t))}>
+          <button type="button" className={btn.primarySmall} disabled={pending} onClick={() => run(() => adminReschedule(id, d, t))}>
             {pending ? "Salvando…" : "Salvar novo horário"}
           </button>
           <button type="button" className={btn.ghost} onClick={() => setMode("idle")}>
@@ -120,56 +120,53 @@ export function AppointmentActions({
       </div>
     );
 
+  // Barra de ações em texto, como a de um app nativo: a ação mais comum em destaque, o resto discreto.
+  const act = textAction;
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 sm:grid-cols-4">
-      {status === "confirmado" ? (
-        <>
-          <button type="button" className={btn.small} disabled={pending} onClick={() => setMode("pay")}>
-            ✓ Atendida
-          </button>
-          <button type="button" className={btn.small} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "faltou"))}>
-            Faltou
-          </button>
-          <button type="button" className={btn.small} onClick={() => setMode("move")}>
-            Remarcar
-          </button>
-          <button type="button" className={`${btn.small} text-alert`} onClick={() => setMode("cancel")}>
-            Cancelar
-          </button>
-        </>
-      ) : (
-        <>
-          {review ? (
-            <a
-              href={review}
-              target="_blank"
-              rel="noreferrer"
-              className={`${btn.small} col-span-2 sm:col-span-2`}
-              onClick={() =>
-                start(async () => {
-                  await markSent(id, "avaliacao");
-                  router.refresh();
-                })
-              }
-            >
-              Pedir avaliação
-            </a>
-          ) : null}
-          <button
-            type="button"
-            className={`${btn.small} ${review ? "col-span-2 sm:col-span-2" : "col-span-2 sm:col-span-4"}`}
-            disabled={pending}
-            onClick={() => run(() => setAppointmentStatus(id, "confirmado"))}
-          >
-            Desfazer ({status === "concluido" ? "atendida" : "faltou"})
-          </button>
-        </>
-      )}
-      {error ? (
-        <div className="col-span-2 sm:col-span-4">
-          <ErrorBox>{error}</ErrorBox>
-        </div>
-      ) : null}
+    <div className="mt-4 border-t border-line">
+      <div className="flex items-center justify-between gap-2">
+        {status === "confirmado" ? (
+          <>
+            <button type="button" className={`${act} text-accent`} disabled={pending} onClick={() => setMode("pay")}>
+              Atendida
+            </button>
+            <button type="button" className={act} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "faltou"))}>
+              Faltou
+            </button>
+            <button type="button" className={act} onClick={() => setMode("move")}>
+              Remarcar
+            </button>
+            <button type="button" className={`${act} text-alert`} onClick={() => setMode("cancel")}>
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <>
+            {review ? (
+              <a
+                href={review}
+                target="_blank"
+                rel="noreferrer"
+                className={`${act} text-accent`}
+                onClick={() =>
+                  start(async () => {
+                    await markSent(id, "avaliacao");
+                    router.refresh();
+                  })
+                }
+              >
+                Pedir avaliação
+              </a>
+            ) : (
+              <span />
+            )}
+            <button type="button" className={`${act} text-muted`} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "confirmado"))}>
+              Desfazer {status === "concluido" ? "atendida" : "falta"}
+            </button>
+          </>
+        )}
+      </div>
+      <ErrorBox>{error}</ErrorBox>
     </div>
   );
 }
@@ -226,7 +223,7 @@ function BlockForm({ date, onDone }: { date: string; onDone: () => void }) {
   const router = useRouter();
   return (
     <form
-      className="mt-3 space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4"
+      className="mt-3 space-y-3 rounded-[var(--radius-card)] bg-surface p-4"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -312,7 +309,7 @@ function BookForm({ date, services: all, onDone }: { date: string; services: Svc
 
   return (
     <form
-      className="mt-3 space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4"
+      className="mt-3 space-y-3 rounded-[var(--radius-card)] bg-surface p-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!client) return setError("Escolha a cliente.");
@@ -331,9 +328,9 @@ function BookForm({ date, services: all, onDone }: { date: string; services: Svc
           Cliente
         </label>
         {client ? (
-          <div className="flex items-center justify-between rounded-lg border border-brand bg-brand-soft px-4 py-3">
+          <div className="flex items-center justify-between rounded-[10px] bg-brand-soft px-4 py-3">
             <span className="font-medium">{client.name}</span>
-            <button type="button" className="text-sm text-accent underline decoration-1 underline-offset-4" onClick={() => setClient(null)}>
+            <button type="button" className="text-sm font-medium text-accent hover:opacity-70" onClick={() => setClient(null)}>
               Trocar
             </button>
           </div>
@@ -341,7 +338,7 @@ function BookForm({ date, services: all, onDone }: { date: string; services: Svc
           <>
             <input id="c-q" className={input} value={q} onChange={(e) => search(e.target.value)} placeholder="Nome ou WhatsApp" autoComplete="off" />
             {results.length ? (
-              <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+              <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-[10px] bg-surface shadow-[0_8px_24px_rgba(48,41,83,.14)]">
                 {results.map((r) => (
                   <li key={r.id}>
                     <button type="button" className="w-full px-4 py-3 text-left hover:bg-brand-soft" onClick={() => {
@@ -356,7 +353,7 @@ function BookForm({ date, services: all, onDone }: { date: string; services: Svc
             ) : null}
             <p className="mt-1 text-sm text-muted">
               Cliente nova? Cadastre em{" "}
-              <Link href="/admin/clientes/novo" className="text-accent underline decoration-1 underline-offset-4">
+              <Link href="/admin/clientes/novo" className="font-medium text-accent hover:opacity-70">
                 Clientes › Nova
               </Link>
               .
@@ -388,7 +385,7 @@ function BookForm({ date, services: all, onDone }: { date: string; services: Svc
                   type="button"
                   aria-pressed={on}
                   onClick={() => setAddonIds(on ? addonIds.filter((i) => i !== x.id) : [...addonIds, x.id])}
-                  className={`min-h-10 rounded-full border px-3 text-sm ${on ? "border-ink bg-ink text-white" : "border-line bg-surface"}`}
+                  className={`min-h-10 rounded-[10px] px-3 text-sm ${on ? "bg-ink font-medium text-white" : "bg-ink/[0.05] hover:bg-ink/10"}`}
                 >
                   {x.name} (+{x.duration_min} min)
                 </button>

@@ -42,7 +42,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
 
       <Card>
         <h1 className="text-[1.65rem] font-semibold leading-tight">{c.name}</h1>
-        <a href={waLink(c.phone, `Olá, ${firstName(c.name)}! `)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-accent underline decoration-1 underline-offset-4">
+        <a href={waLink(c.phone, `Olá, ${firstName(c.name)}! `)} target="_blank" rel="noreferrer" className="mt-1 inline-block font-medium text-accent hover:opacity-70">
           WhatsApp {fmtPhone(c.phone)}
         </a>
         <p className="mt-1 text-sm text-muted">
@@ -79,7 +79,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
               {versionIdx > 0 ? (
                 <p className="mb-4 rounded-lg bg-warn-soft p-3 text-[0.95rem]">
                   Você está vendo uma versão antiga.{" "}
-                  <Link href={`/admin/clientes/${c.id}`} className="text-accent underline decoration-1 underline-offset-4">
+                  <Link href={`/admin/clientes/${c.id}`} className="font-medium text-accent hover:opacity-70">
                     Ver a atual
                   </Link>
                 </p>
@@ -97,7 +97,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
               ) : null}
               {history.length > 1 ? (
                 <details className="mt-4">
-                  <summary className="cursor-pointer text-accent underline decoration-1 underline-offset-4">Versões anteriores ({history.length - 1})</summary>
+                  <summary className="cursor-pointer font-medium text-accent hover:opacity-70">Versões anteriores ({history.length - 1})</summary>
                   <ul className="mt-2 space-y-1 text-[0.95rem]">
                     {history.map((h, i) => (
                       <li key={h.id}>

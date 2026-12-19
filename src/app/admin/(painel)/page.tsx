@@ -3,7 +3,7 @@ import Link from "next/link";
 import { adminDay, getSettings, listServices, listWorkingHours, PAYMENT_LABEL, remindersFor, waitlistFor } from "@/lib/data";
 import { addDays, fmtDayISO, fmtTime, isDateISO, minutesOf, toDateISO, todayISO, weekdayOf, zonedToUtc } from "@/lib/time";
 import { brl, fmtPhone, waLink, firstName } from "@/lib/format";
-import { Badge, Card, HealthAlerts, WarnIcon } from "@/components/ui";
+import { Badge, Card, Chevron, HealthAlerts, seg, WarnIcon } from "@/components/ui";
 import { AppointmentActions, DayTools, RemoveBlock } from "@/components/AdminAgenda";
 import { SendReminder, WaitActions } from "@/components/AdminRoutine";
 import { appUrl } from "@/lib/url";
@@ -32,13 +32,13 @@ function ViewSwitch({ view, date }: { view: View; date: string }) {
     ["mes", "Mês"],
   ];
   return (
-    <nav aria-label="Visualização" className="grid grid-cols-3 rounded-full border border-line bg-surface p-1">
+    <nav aria-label="Visualização" className={`${seg.track} grid-cols-3`}>
       {opts.map(([v, l]) => (
         <Link
           key={v}
           href={`/admin?v=${v}&d=${date}`}
           aria-current={view === v ? "page" : undefined}
-          className={`rounded-full py-2 text-center text-[0.95rem] ${view === v ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+          className={`${seg.item} ${view === v ? seg.on : seg.off}`}
         >
           {l}
         </Link>
@@ -56,20 +56,20 @@ function Nav({ prev, next, title, sub, todayHref }: { prev: string; next: string
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <Link href={prev} className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-xl" aria-label="Anterior">
-          ‹
+        <Link href={prev} className="flex h-11 w-11 items-center justify-center rounded-[10px] text-ink hover:bg-ink/5" aria-label="Anterior">
+          <Chevron dir="left" />
         </Link>
         <div className="text-center">
           <h1 className="text-[1.4rem] font-semibold leading-tight first-letter:uppercase">{title}</h1>
           {sub ? <p className="mt-1 text-[0.95rem] text-muted">{sub}</p> : null}
         </div>
-        <Link href={next} className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-xl" aria-label="Próximo">
-          ›
+        <Link href={next} className="flex h-11 w-11 items-center justify-center rounded-[10px] text-ink hover:bg-ink/5" aria-label="Próximo">
+          <Chevron />
         </Link>
       </div>
       {todayHref ? (
         <p className="mt-2 text-center">
-          <Link href={todayHref} className="text-[0.95rem] text-muted underline underline-offset-4">
+          <Link href={todayHref} className="text-[0.95rem] font-medium text-accent hover:opacity-70">
             Voltar para hoje
           </Link>
         </p>
@@ -110,17 +110,17 @@ async function WeekView({ date, today }: { date: string; today: string }) {
         todayHref={inWeek ? undefined : `/admin?v=semana&d=${today}`}
       />
       <div className="-mx-4 overflow-x-auto px-4">
-        <div className="min-w-[620px] rounded-xl border border-line bg-surface">
+        <div className="min-w-[620px] rounded-[var(--radius-card)] bg-surface">
           <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-b border-line">
             <div />
             {days.map((d) => (
               <Link
                 key={d}
                 href={`/admin?d=${d}`}
-                className={`border-l border-line py-2 text-center ${d === today ? "bg-ink text-white" : ""}`}
+                className="border-l border-line py-2 text-center"
               >
-                <span className="block text-[0.7rem] uppercase tracking-wide opacity-70">{WD[weekdayOf(d)]}</span>
-                <span className="text-lg font-semibold leading-none">{dayNum(d)}</span>
+                <span className="block text-[0.7rem] uppercase tracking-wide text-muted">{WD[weekdayOf(d)]}</span>
+                <span className={`mt-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-base font-semibold ${d === today ? "bg-ink text-white" : ""}`}>{dayNum(d)}</span>
               </Link>
             ))}
           </div>
@@ -149,7 +149,7 @@ async function WeekView({ date, today }: { date: string; today: string }) {
                     .map((b) => (
                       <div
                         key={b.id}
-                        className="absolute inset-x-0.5 overflow-hidden rounded-md border border-dashed border-muted/40 bg-[repeating-linear-gradient(135deg,transparent_0_5px,rgba(0,0,0,.04)_5px_10px)] p-1 text-[0.68rem] text-muted"
+                        className="absolute inset-x-0.5 overflow-hidden rounded-md bg-ink/[0.05] p-1 text-[0.68rem] text-muted"
                         style={pos(toDateISO(b.starts_at) === d ? b.starts_at : zonedToUtc(d, "00:00"), toDateISO(b.ends_at) === d ? b.ends_at : zonedToUtc(d, "23:59"))}
                         title={b.reason || "Bloqueado"}
                       >
@@ -162,8 +162,8 @@ async function WeekView({ date, today }: { date: string; today: string }) {
                       <Link
                         key={a.id}
                         href={`/admin?d=${d}`}
-                        className={`absolute inset-x-0.5 overflow-hidden rounded-md border px-1 py-0.5 text-[0.7rem] leading-tight ${
-                          a.status === "concluido" ? "border-line bg-bg text-muted" : "border-ink/15 bg-brand-soft text-ink"
+                        className={`absolute inset-x-0.5 overflow-hidden rounded-md px-1 py-0.5 text-[0.7rem] leading-tight ${
+                          a.status === "concluido" ? "bg-bg text-muted" : "bg-brand-soft text-ink"
                         }`}
                         style={pos(a.starts_at, a.ends_at)}
                         title={`${fmtTime(a.starts_at)} ${a.client_name} · ${a.service_name}${a.alerts.length ? ` · atenção: ${a.alerts.map((x) => x.label).join(", ")}` : ""}`}
@@ -181,7 +181,7 @@ async function WeekView({ date, today }: { date: string; today: string }) {
           </div>
         </div>
       </div>
-      <p className="text-center text-sm text-muted">Toque num dia para ver os detalhes. Borda vermelha: cliente com alerta de saúde.</p>
+      <p className="text-center text-sm text-muted">Toque num dia para ver os detalhes. Triângulo vermelho: cliente com alerta de saúde.</p>
     </div>
   );
 }
@@ -213,7 +213,7 @@ async function MonthView({ date, today }: { date: string; today: string }) {
         sub={`${total} ${total === 1 ? "atendimento" : "atendimentos"}`}
         todayHref={today.slice(0, 7) === date.slice(0, 7) ? undefined : `/admin?v=mes&d=${today}`}
       />
-      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
         <div className="grid grid-cols-7 border-b border-line">
           {[1, 2, 3, 4, 5, 6, 0].map((w) => (
             <span key={w} className="py-2 text-center text-[0.7rem] uppercase tracking-wide text-muted">
@@ -338,7 +338,7 @@ async function DayView({ date, today }: { date: string; today: string }) {
           {rows.map((r) =>
             r.kind === "block" ? (
               <li key={`b-${r.block.id}`}>
-                <div className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-dashed border-muted/40 bg-[repeating-linear-gradient(135deg,transparent,transparent_8px,rgba(0,0,0,.025)_8px,rgba(0,0,0,.025)_16px)] p-4">
+                <div className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] bg-ink/[0.04] px-5 py-4">
                   <div>
                     <p className="font-medium">
                       {fmtTime(r.block.starts_at)}–{fmtTime(r.block.ends_at)} · Bloqueado
@@ -357,8 +357,8 @@ async function DayView({ date, today }: { date: string; today: string }) {
                       <p className="text-sm text-muted">{fmtTime(r.item.ends_at)}</p>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <Link href={`/admin/clientes/${r.item.client_id}`} className="text-lg font-medium leading-snug hover:text-accent">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <Link href={`/admin/clientes/${r.item.client_id}`} className="min-w-0 text-lg font-medium leading-snug hover:text-accent">
                           {r.item.client_name}
                         </Link>
                         {r.item.status === "cancelado" ? <Badge>Cancelado{r.item.canceled_by === "cliente" ? " pela cliente" : ""}</Badge> : null}
@@ -385,7 +385,7 @@ async function DayView({ date, today }: { date: string; today: string }) {
                           href={waLink(r.item.client_phone, `oi, ${firstName(r.item.client_name)}! `)}
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-1.5 inline-block text-[0.95rem] text-accent underline decoration-1 underline-offset-4"
+                          className="mt-1.5 inline-block text-[0.95rem] font-medium text-accent hover:opacity-70"
                         >
                           WhatsApp {fmtPhone(r.item.client_phone)}
                         </a>
@@ -431,7 +431,7 @@ async function Reminders({ today, url, address }: { today: string; url: string; 
   const sent = list.filter((r) => r.reminded_at).length;
   const when = target === addDays(today, 1) ? "amanhã" : fmtDayISO(target).split(",")[0];
   return (
-    <details className="group rounded-[var(--radius-card)] border border-line bg-surface" open={sent < list.length}>
+    <details className="group rounded-[var(--radius-card)] bg-surface" open={sent < list.length}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
         <span>
           <span className="text-[1.1rem] font-semibold leading-snug">Lembrar as clientes de {when}</span>
@@ -439,8 +439,8 @@ async function Reminders({ today, url, address }: { today: string; url: string; 
             {sent} de {list.length} {list.length === 1 ? "lembrete enviado" : "lembretes enviados"}
           </span>
         </span>
-        <span aria-hidden className="text-muted transition group-open:rotate-180">
-          ⌄
+        <span className="text-muted transition group-open:rotate-180">
+          <Chevron className="h-4 w-4 rotate-90" />
         </span>
       </summary>
       <ul className="divide-y divide-line border-t border-line px-4">
@@ -482,7 +482,7 @@ function CardNotes({ clientId, notes }: { clientId: string; notes: Note[] }) {
         <span key={n.text}>
           {i ? <span className="text-muted"> · </span> : null}
           {n.link ? (
-            <Link href={`/admin/clientes/${clientId}`} className="text-warn underline decoration-1 underline-offset-4">
+            <Link href={`/admin/clientes/${clientId}`} className="font-medium text-warn hover:opacity-70">
               {n.text}
             </Link>
           ) : (

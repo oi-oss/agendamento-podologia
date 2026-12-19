@@ -3,7 +3,7 @@ import Link from "next/link";
 import { searchClients } from "@/lib/data";
 import { fmtPhone } from "@/lib/format";
 import { fmtDateShort } from "@/lib/time";
-import { Badge, btn, input, PageTitle } from "@/components/ui";
+import { Badge, btn, input, PageTitle, seg } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Clientes" };
 
@@ -25,11 +25,11 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
         <input name="q" defaultValue={q} className={input} placeholder="Buscar por nome ou WhatsApp" aria-label="Buscar cliente" type="search" />
         <button className={btn.secondary}>Buscar</button>
       </form>
-      <div className="mt-3 flex gap-2 text-[0.95rem]">
-        <Link href="/admin/clientes" className={`rounded-full border px-3 py-1 font-medium ${!pendentes ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
+      <div className={`mt-3 ${seg.track} grid-cols-2`}>
+        <Link href="/admin/clientes" className={`${seg.item} ${!pendentes ? seg.on : seg.off}`}>
           Todas
         </Link>
-        <Link href="/admin/clientes?f=pendentes" className={`rounded-full border px-3 py-1 font-medium ${pendentes ? "border-brand bg-brand-soft text-brand-dark" : "border-line"}`}>
+        <Link href="/admin/clientes?f=pendentes" className={`${seg.item} ${pendentes ? seg.on : seg.off}`}>
           Fichas para revisar
         </Link>
       </div>
@@ -38,7 +38,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
         {rows.length === 100 ? " (mostrando as primeiras 100, refine a busca)" : ""}
       </p>
       {rows.length ? (
-        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] bg-surface">
           {rows.map((c) => (
             <li key={c.id}>
               <Link href={`/admin/clientes/${c.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-brand-soft/40">
@@ -56,7 +56,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
           ))}
         </ul>
       ) : (
-        <p className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-center text-muted">Nenhuma cliente encontrada.</p>
+        <p className="rounded-[var(--radius-card)] bg-surface p-5 text-center text-muted">Nenhuma cliente encontrada.</p>
       )}
     </div>
   );

@@ -7,7 +7,7 @@ export function AnamneseView({ data, level = "podologia" }: { data: AnamneseData
       {sectionsFor(level).map((s) => (
         <section key={s.id}>
           <h3 className="text-sm font-medium uppercase tracking-wide text-muted">{s.title}</h3>
-          <dl className="mt-2 divide-y divide-line rounded-lg border border-line">
+          <dl className="mt-1 divide-y divide-line">
             {s.fields.map((f) => {
               const v = data[f.key];
               let text: string;

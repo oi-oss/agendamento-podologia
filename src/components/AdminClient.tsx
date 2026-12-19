@@ -14,7 +14,7 @@ import {
 import { AnamneseForm } from "./AnamneseForm";
 import { levelLabel, type AnamneseData, type Level } from "@/content/anamnese";
 import { TERM_CHECKBOX } from "@/content/termo";
-import { btn, input, label, ErrorBox } from "./ui";
+import { btn, input, label, ErrorBox, seg } from "./ui";
 
 const mask = (v: string) => {
   const d = v.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").slice(0, 11);
@@ -125,7 +125,7 @@ export function ResetPin({ id, phone, name }: { id: string; phone: string; name:
   const [pending, start] = useTransition();
   if (pin)
     return (
-      <div className="w-full rounded-lg border border-line bg-brand-soft p-3">
+      <div className="w-full rounded-[10px] bg-brand-soft p-3">
         <p>
           Senha nova: <strong className="text-xl tracking-widest">{pin}</strong>
         </p>
@@ -162,7 +162,7 @@ export function ReviewForm({ anamneseId }: { anamneseId: string }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
-    <div className="mt-4 space-y-2 rounded-lg border border-warn/30 bg-warn-soft p-4">
+    <div className="mt-4 space-y-2 rounded-[10px] bg-warn-soft p-4">
       <label className="block font-medium" htmlFor="rv">
         Notas da revisão (opcional, só você vê)
       </label>
@@ -195,7 +195,7 @@ export function VisitNotes({ id, notes: n0 }: { id: string; notes: string }) {
     return (
       <div className="mt-1">
         {n0 ? <p className="whitespace-pre-wrap text-[0.95rem]">{n0}</p> : null}
-        <button type="button" className="mt-1 text-sm text-accent underline decoration-1 underline-offset-4" onClick={() => setOpen(true)}>
+        <button type="button" className="mt-1 text-sm font-medium text-accent hover:opacity-70" onClick={() => setOpen(true)}>
           {n0 ? "Editar anotação" : "+ Anotar atendimento"}
         </button>
       </div>
@@ -242,14 +242,14 @@ export function AdminAnamneseForm({
   const router = useRouter();
   return (
     <>
-    <div className="mb-4 grid grid-cols-2 gap-2" role="group" aria-label="Tipo de ficha">
+    <div className={`mb-4 ${seg.track} grid-cols-2`} role="group" aria-label="Tipo de ficha">
       {(["manicure", "podologia"] as const).map((l) => (
         <button
           key={l}
           type="button"
           aria-pressed={level === l}
           onClick={() => setLevel(l)}
-          className={`min-h-12 rounded-full border px-3 text-[0.95rem] ${level === l ? "border-ink bg-ink text-white" : "border-line bg-surface"}`}
+          className={`${seg.item} min-h-11 ${level === l ? seg.on : seg.off}`}
         >
           {levelLabel[l]}
         </button>
@@ -262,7 +262,7 @@ export function AdminAnamneseForm({
       submitLabel="Salvar ficha"
       footer={
         needsConsent ? (
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-warn/30 bg-warn-soft p-4">
+          <label className="flex cursor-pointer items-start gap-3 rounded-[10px] bg-warn-soft p-4">
             <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-brand)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span className="leading-snug">
               <strong>A cliente leu o termo e aceitou presencialmente.</strong> Texto: “{TERM_CHECKBOX}” O aceite fica registrado com data, hora e seu e-mail.
@@ -292,7 +292,7 @@ export function DeleteClient({ id, name }: { id: string; name: string }) {
       </button>
     );
   return (
-    <div className="space-y-2 rounded-lg border border-alert/30 bg-alert-soft p-4">
+    <div className="space-y-2 rounded-[10px] bg-alert-soft p-4">
       <p className="font-medium">Isso apaga cadastro, ficha, aceite e histórico de {name}. Não dá para desfazer.</p>
       <label className="block text-sm" htmlFor="dc">
         Para confirmar, digite o nome: <strong>{name}</strong>
