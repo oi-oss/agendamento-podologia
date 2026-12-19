@@ -46,6 +46,28 @@ export async function loginAdmin(_: unknown, form: FormData): Promise<{ error?: 
   redirect("/admin");
 }
 
+/** Troca a senha do painel. Confere a senha atual antes, com o mesmo limite de tentativas do login. */
+export async function changeAdminPassword(current: string, next: string): Promise<Result> {
+  const admin = await requireAdmin();
+  if (!current) return { ok: false, error: "Digite a senha atual.", fields: { current: "Digite a senha atual." } };
+  if (next.length < 8) return { ok: false, error: "A senha nova precisa ter pelo menos 8 caracteres.", fields: { next: "Mínimo de 8 caracteres." } };
+  if (next === current) return { ok: false, error: "A senha nova precisa ser diferente da atual.", fields: { next: "Igual à atual." } };
+  const key = `pwd:${admin.email}`;
+  if (await tooManyAttempts(key)) return { ok: false, error: "Muitas tentativas. Espere 15 minutos." };
+
+  const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await supabase.auth.signInWithPassword({ email: admin.email, password: current });
+  await recordAttempt(key, !error);
+  if (error) return { ok: false, error: "Senha atual incorreta.", fields: { current: "Senha atual incorreta." } };
+  const { error: upErr } = await supabase.auth.updateUser({ password: next });
+  await supabase.auth.signOut().catch(() => {});
+  if (upErr) return { ok: false, error: "Não deu para trocar a senha agora. Tente de novo em instantes." };
+  await audit(`admin:${admin.email}`, "trocou_senha", null);
+  return { ok: true };
+}
+
 export async function logoutAdmin() {
   await endAdminSession();
   redirect("/admin/login");

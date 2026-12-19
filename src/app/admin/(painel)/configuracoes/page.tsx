@@ -3,12 +3,13 @@ import { getSettings, listServices, listWorkingHours } from "@/lib/data";
 import { gcalConfigured } from "@/lib/gcal";
 import { vapidPublicKey } from "@/lib/push";
 import { Card, PageTitle } from "@/components/ui";
-import { GoogleBox, HoursEditor, PushBox, ServicesEditor, SettingsForm } from "@/components/AdminSettings";
+import { AccountBox, GoogleBox, HoursEditor, PushBox, ServicesEditor, SettingsForm } from "@/components/AdminSettings";
+import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 export default async function ConfigPage() {
-  const [s, services, hours] = await Promise.all([getSettings(), listServices(false), listWorkingHours()]);
+  const [s, services, hours, admin] = await Promise.all([getSettings(), listServices(false), listWorkingHours(), requireAdmin()]);
   return (
     <div className="space-y-6">
       <PageTitle>Ajustes</PageTitle>
@@ -40,6 +41,12 @@ export default async function ConfigPage() {
         <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Google Agenda</h2>
         <Card>
           <GoogleBox configured={gcalConfigured()} />
+        </Card>
+      </section>
+      <section>
+        <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Minha conta</h2>
+        <Card>
+          <AccountBox email={admin.email} />
         </Card>
       </section>
     </div>

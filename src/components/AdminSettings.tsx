@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { googleTest, pushSubscribe, pushTest, pushUnsubscribe, saveService, saveSettings, saveWorkingHours } from "@/app/actions/admin";
+import { changeAdminPassword, googleTest, pushSubscribe, pushTest, pushUnsubscribe, saveService, saveSettings, saveWorkingHours } from "@/app/actions/admin";
 import { btn, input, label, ErrorBox, Badge } from "./ui";
 
 type Settings = {
@@ -475,5 +475,61 @@ function PushBoxInner({ publicKey }: { publicKey: string }) {
       )}
       {msg ? <p className={`text-[0.95rem] ${msg.ok ? "text-ink" : "text-alert"}`}>{msg.text}</p> : null}
     </div>
+  );
+}
+
+export function AccountBox({ email }: { email: string }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [error, setError] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [done, setDone] = useState(false);
+  const [pending, start] = useTransition();
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setDone(false);
+        start(async () => {
+          const r = await changeAdminPassword(current, next);
+          if (!r.ok) {
+            setError(r.error);
+            setFields(r.fields ?? {});
+            return;
+          }
+          setError("");
+          setFields({});
+          setCurrent("");
+          setNext("");
+          setDone(true);
+        });
+      }}
+    >
+      <p className="text-[0.95rem] text-muted">
+        Você entra no painel com <span className="font-medium text-ink">{email}</span>. Para trocar o e-mail de acesso, fale com o Bruno.
+      </p>
+      <div>
+        <label className={label} htmlFor="pw-cur">
+          Senha atual
+        </label>
+        <input id="pw-cur" type="password" autoComplete="current-password" className={input} value={current} onChange={(e) => setCurrent(e.target.value)} />
+        {fields.current ? <p className="mt-1 text-sm font-medium text-alert">{fields.current}</p> : null}
+      </div>
+      <div>
+        <label className={label} htmlFor="pw-new">
+          Senha nova
+        </label>
+        <input id="pw-new" type="password" autoComplete="new-password" minLength={8} className={input} value={next} onChange={(e) => setNext(e.target.value)} />
+        <p className={`mt-1 text-sm ${fields.next ? "font-medium text-alert" : "text-muted"}`}>{fields.next ?? "Pelo menos 8 caracteres."}</p>
+      </div>
+      {error && !Object.keys(fields).length ? <ErrorBox>{error}</ErrorBox> : null}
+      <div className="flex items-center gap-3">
+        <button className={btn.primary} disabled={pending || !current || !next}>
+          {pending ? "Trocando…" : "Trocar senha"}
+        </button>
+        {done ? <span className="text-[0.95rem] text-ink">✓ Senha trocada</span> : null}
+      </div>
+    </form>
   );
 }
