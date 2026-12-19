@@ -24,6 +24,7 @@ import {
   isSlotAvailable,
   isUuid,
   latestAnamnese,
+  slotTakenTx,
 } from "@/lib/data";
 import { cleanAnamnese, levelCovers, type Level } from "@/content/anamnese";
 import { TERM_VERSION, termPlainText, termVars } from "@/content/termo";
@@ -164,11 +165,15 @@ export async function bookAppointment(input: { serviceId: string; addonIds?: str
   const startsAt = zonedToUtc(input.date, input.time);
   const endsAt = new Date(startsAt.getTime() + booking.minutes * 60_000);
 
+  if (!(await isSlotAvailable(booking.main.id, addonIds, input.date, input.time)))
+    return { ok: false, error: "Esse horário acabou de ser ocupado. Escolha outro, por favor." };
+  const { buffer_min } = await getSettings();
+
   try {
     const apptId = await sql.begin(async (tx) => {
       // uma reserva por vez, para dois cliques no mesmo horário não passarem juntos
       await tx`select pg_advisory_xact_lock(7300001)`;
-      if (!(await isSlotAvailable(booking.main.id, addonIds, input.date, input.time))) return null;
+      if (await slotTakenTx(tx, startsAt, endsAt, buffer_min)) return null;
       const [row] = await tx<{ id: string }[]>`
         insert into appointments (client_id, service_id, service_name, price_cents, starts_at, ends_at, created_by, kind, items)
         values (${id}, ${booking.main.id}, ${booking.name}, ${booking.cents}, ${startsAt}, ${endsAt}, 'cliente', ${booking.kind}, ${sql.json(booking.items)})
@@ -254,10 +259,12 @@ export async function rescheduleMyAppointment(input: { appointmentId: string; da
   if (!booking) return { ok: false, error: "Esse serviço mudou. Fale com o estúdio pelo WhatsApp para trocar." };
   const startsAt = zonedToUtc(input.date, input.time);
   const endsAt = new Date(startsAt.getTime() + (a.ends_at.getTime() - a.starts_at.getTime()));
+  if (!(await isSlotAvailable(mainId, addonIds, input.date, input.time, input.appointmentId)))
+    return { ok: false, error: "Esse horário acabou de ser ocupado. Escolha outro, por favor." };
   try {
     const ok = await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(7300001)`;
-      if (!(await isSlotAvailable(mainId, addonIds, input.date, input.time, input.appointmentId))) return false;
+      if (await slotTakenTx(tx, startsAt, endsAt, s.buffer_min, input.appointmentId)) return false;
       await tx`update appointments set starts_at = ${startsAt}, ends_at = ${endsAt}, rescheduled_at = now(), reminded_at = null
                where id = ${input.appointmentId} and client_id = ${id}`;
       return true;

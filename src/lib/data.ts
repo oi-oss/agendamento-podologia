@@ -1,4 +1,5 @@
 import "server-only";
+import type postgres from "postgres";
 import { sql } from "./db";
 import { decryptJson } from "./crypto";
 import { healthAlerts, type AnamneseData, type Level } from "@/content/anamnese";
@@ -184,6 +185,29 @@ export async function isSlotAvailable(
 ): Promise<boolean> {
   const { days } = await getAvailability(serviceId, addonIds, dateISO, 1, ignoreAppointmentId);
   return days[0]?.date === dateISO && days[0].times.includes(time);
+}
+
+/**
+ * Conferência final, dentro da transação que já tem a trava: algum atendimento ou bloqueio ocupa esse intervalo?
+ * Usa só a conexão da transação. Chamar o banco por fora aqui dentro prende o pooler.
+ */
+export async function slotTakenTx(
+  tx: postgres.TransactionSql,
+  startsAt: Date,
+  endsAt: Date,
+  bufferMin: number,
+  ignoreAppointmentId?: string,
+): Promise<boolean> {
+  const gap = bufferMin * 60_000;
+  const [r] = await tx<{ taken: boolean }[]>`
+    select exists (
+      select 1 from appointments
+      where status <> 'cancelado' and starts_at < ${new Date(endsAt.getTime() + gap)} and ends_at > ${new Date(startsAt.getTime() - gap)}
+        and id <> ${ignoreAppointmentId ?? "00000000-0000-0000-0000-000000000000"}
+    ) or exists (
+      select 1 from blocks where starts_at < ${endsAt} and ends_at > ${startsAt}
+    ) as taken`;
+  return r.taken;
 }
 
 // ---------- Clientes ----------
