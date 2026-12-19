@@ -36,19 +36,31 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "aler
   );
 }
 
-export function AlertChips({ alerts }: { alerts: { label: string; detail?: string }[] }) {
+/** Ícone de atenção em traço, no mesmo peso dos ícones de linha da marca. */
+export function WarnIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M10.3 4 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
+
+/** Alertas de saúde como texto: o nome da condição em vermelho e o detalhe em cinza, um por linha. */
+export function HealthAlerts({ alerts, className = "" }: { alerts: { label: string; detail?: string }[]; className?: string }) {
   if (!alerts.length) return null;
   return (
-    <div className="flex flex-wrap gap-1.5" aria-label="Alertas de saúde">
-      {alerts.map((a) => (
-        <Badge key={a.label} tone="alert">
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-alert" />
-          <span>
-            {a.label}
-            {a.detail ? <span className="font-normal">: {a.detail}</span> : null}
-          </span>
-        </Badge>
-      ))}
+    <div className={`flex gap-2 text-[0.95rem] leading-snug ${className}`}>
+      <WarnIcon className="mt-[2px] h-[18px] w-[18px] shrink-0 text-alert" />
+      <ul className="min-w-0 space-y-0.5" aria-label="Atenção na saúde">
+        {alerts.map((a) => (
+          <li key={a.label}>
+            <span className="font-medium text-alert">{a.label}</span>
+            {a.detail ? <span className="text-muted"> · {a.detail}</span> : null}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

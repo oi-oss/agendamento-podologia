@@ -5,7 +5,7 @@ update public.settings set
   studio_name = 'Ana Paula Tomé Podologia & Manicure',
   professional_name = 'Ana Paula Tomé',
   address = 'Rua Claudeli, 260',
-  whatsapp = '5511968524596',
+  whatsapp = '5511978524596',
   slot_step_min = 30,
   min_notice_hours = 2,
   max_days_ahead = 45,

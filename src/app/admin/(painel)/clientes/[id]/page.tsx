@@ -8,7 +8,7 @@ import { TERM_VERSION } from "@/content/termo";
 import { brl, fmtPhone, waLink, firstName } from "@/lib/format";
 import { fmtDateShort, fmtDateTime, fmtTime, nowMs, toDateISO } from "@/lib/time";
 import { AnamneseView } from "@/components/AnamneseView";
-import { AlertChips, Badge, btn, Card } from "@/components/ui";
+import { Badge, btn, Card, HealthAlerts } from "@/components/ui";
 import { DeleteClient, EditClient, ResetPin, ReviewForm, VisitNotes } from "@/components/AdminClient";
 
 export const metadata: Metadata = { title: "Cliente" };
@@ -49,11 +49,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
           Cliente desde {fmtDateShort(c.created_at)} · {done} {done === 1 ? "atendimento" : "atendimentos"}
           {!c.has_pin ? " · ainda sem senha" : ""}
         </p>
-        {alerts.length ? (
-          <div className="mt-3">
-            <AlertChips alerts={alerts} />
-          </div>
-        ) : null}
+        <HealthAlerts alerts={alerts} className="mt-4 border-t border-line pt-4" />
         {c.admin_notes ? <p className="mt-3 whitespace-pre-wrap rounded-lg bg-bg p-3 text-[0.95rem]">{c.admin_notes}</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <EditClient id={c.id} name={c.name} phone={c.phone} notes={c.admin_notes} />

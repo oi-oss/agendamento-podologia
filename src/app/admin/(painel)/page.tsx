@@ -3,7 +3,7 @@ import Link from "next/link";
 import { adminDay, getSettings, listServices, listWorkingHours, PAYMENT_LABEL, remindersFor, waitlistFor } from "@/lib/data";
 import { addDays, fmtDayISO, fmtTime, isDateISO, minutesOf, toDateISO, todayISO, weekdayOf, zonedToUtc } from "@/lib/time";
 import { brl, fmtPhone, waLink, firstName } from "@/lib/format";
-import { AlertChips, Badge, Card } from "@/components/ui";
+import { Badge, Card, HealthAlerts, WarnIcon } from "@/components/ui";
 import { AppointmentActions, DayTools, RemoveBlock } from "@/components/AdminAgenda";
 import { SendReminder, WaitActions } from "@/components/AdminRoutine";
 import { appUrl } from "@/lib/url";
@@ -164,11 +164,14 @@ async function WeekView({ date, today }: { date: string; today: string }) {
                         href={`/admin?d=${d}`}
                         className={`absolute inset-x-0.5 overflow-hidden rounded-md border px-1 py-0.5 text-[0.7rem] leading-tight ${
                           a.status === "concluido" ? "border-line bg-bg text-muted" : "border-ink/15 bg-brand-soft text-ink"
-                        } ${a.alerts.length ? "border-l-[3px] border-l-alert" : ""}`}
+                        }`}
                         style={pos(a.starts_at, a.ends_at)}
-                        title={`${fmtTime(a.starts_at)} ${a.client_name} · ${a.service_name}`}
+                        title={`${fmtTime(a.starts_at)} ${a.client_name} · ${a.service_name}${a.alerts.length ? ` · atenção: ${a.alerts.map((x) => x.label).join(", ")}` : ""}`}
                       >
-                        <span className="block font-medium">{fmtTime(a.starts_at)}</span>
+                        <span className="flex items-center gap-0.5 font-medium">
+                          {fmtTime(a.starts_at)}
+                          {a.alerts.length ? <WarnIcon className="h-3 w-3 shrink-0 text-alert" /> : null}
+                        </span>
                         <span className="block truncate">{a.client_name.split(" ")[0]}</span>
                       </Link>
                     ))}
@@ -347,7 +350,7 @@ async function DayView({ date, today }: { date: string; today: string }) {
               </li>
             ) : (
               <li key={r.item.id}>
-                <Card className={r.item.status === "cancelado" ? "opacity-60" : r.item.alerts.length ? "border-l-4 border-l-alert" : ""}>
+                <Card className={r.item.status === "cancelado" ? "opacity-60" : ""}>
                   <div className="flex gap-4">
                     <div className="w-14 shrink-0">
                       <p className={`text-lg font-medium leading-tight ${r.item.status === "cancelado" ? "line-through" : ""}`}>{fmtTime(r.item.starts_at)}</p>
@@ -367,23 +370,22 @@ async function DayView({ date, today }: { date: string; today: string }) {
                       <p className="text-[0.95rem] text-muted">
                         {r.item.service_name} · {brl(r.item.price_cents)}
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {r.item.first_visit ? <Badge tone="ok">Primeira vez</Badge> : null}
-                        {r.item.anamnese_status === "pendente" ? <Badge tone="warn">Ficha para revisar</Badge> : null}
-                        {r.item.anamnese_status === "sem_ficha" ? <Badge tone="warn">Sem ficha</Badge> : null}
-                        {r.item.kind === "podologia" && r.item.anamnese_level === "manicure" ? <Badge tone="warn">Ficha só de manicure</Badge> : null}
-                      </div>
-                      {r.item.alerts.length ? (
-                        <div className="mt-2">
-                          <AlertChips alerts={r.item.alerts} />
-                        </div>
-                      ) : null}
+                      {r.item.status !== "cancelado" ? <HealthAlerts alerts={r.item.alerts} className="mt-3" /> : null}
+                      <CardNotes
+                        clientId={r.item.client_id}
+                        notes={[
+                          r.item.first_visit ? { text: "Primeira vez", tone: "ok" } : null,
+                          r.item.anamnese_status === "pendente" ? { text: "Ficha para revisar", tone: "warn", link: true } : null,
+                          r.item.anamnese_status === "sem_ficha" ? { text: "Sem ficha", tone: "warn", link: true } : null,
+                          r.item.kind === "podologia" && r.item.anamnese_level === "manicure" ? { text: "Ficha só de manicure", tone: "warn", link: true } : null,
+                        ]}
+                      />
                       {r.item.status !== "cancelado" ? (
                         <a
                           href={waLink(r.item.client_phone, `oi, ${firstName(r.item.client_name)}! `)}
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-2 inline-block text-[0.95rem] text-accent underline decoration-1 underline-offset-4"
+                          className="mt-1.5 inline-block text-[0.95rem] text-accent underline decoration-1 underline-offset-4"
                         >
                           WhatsApp {fmtPhone(r.item.client_phone)}
                         </a>
@@ -465,5 +467,29 @@ async function Reminders({ today, url, address }: { today: string; url: string; 
         })}
       </ul>
     </details>
+  );
+}
+
+type Note = { text: string; tone: "ok" | "warn"; link?: boolean } | null;
+
+/** Avisos do atendimento numa linha de texto. O que pede ação (ficha) leva para a página da cliente. */
+function CardNotes({ clientId, notes }: { clientId: string; notes: Note[] }) {
+  const list = notes.filter((n): n is NonNullable<Note> => n !== null);
+  if (!list.length) return null;
+  return (
+    <p className="mt-2.5 text-sm font-medium">
+      {list.map((n, i) => (
+        <span key={n.text}>
+          {i ? <span className="text-muted"> · </span> : null}
+          {n.link ? (
+            <Link href={`/admin/clientes/${clientId}`} className="text-warn underline decoration-1 underline-offset-4">
+              {n.text}
+            </Link>
+          ) : (
+            <span className={n.tone === "warn" ? "text-warn" : "text-accent"}>{n.text}</span>
+          )}
+        </span>
+      ))}
+    </p>
   );
 }

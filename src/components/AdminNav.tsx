@@ -24,13 +24,13 @@ export function AdminNav({ pending }: { pending: number }) {
             <Link
               href={it.href}
               aria-current={active(it.href) ? "page" : undefined}
-              className={`relative flex items-center justify-center gap-2 py-4 text-[0.95rem] md:rounded-full md:px-4 md:py-2 ${
+              className={`flex items-center justify-center gap-1.5 py-4 text-[0.95rem] md:rounded-full md:px-4 md:py-2 ${
                 active(it.href) ? "text-ink underline decoration-1 underline-offset-[6px] md:no-underline md:bg-brand-soft" : "text-muted hover:text-ink"
               }`}
             >
               {it.label}
               {it.href === "/admin/clientes" && pending > 0 ? (
-                <span className="absolute top-2.5 right-[22%] min-w-5 rounded-full bg-accent px-1.5 text-center text-[0.7rem] leading-5 text-white md:static">
+                <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-[0.7rem] leading-5 text-white">
                   {pending}
                 </span>
               ) : null}
