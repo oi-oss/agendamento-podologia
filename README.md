@@ -75,3 +75,7 @@ O script mostra também o endereço para abrir no celular, na mesma rede Wi-Fi.
 - Revisão jurídica do termo.
 - Google Agenda: precisa da conta Google dela.
 - Sinal via Pix e fotos de antes/depois: depende da política do estúdio.
+
+### Deploy automático na Vercel (plano grátis)
+
+O repositório é público para que a Vercel (plano Hobby) publique sozinha todo commit na `main`. Senhas e chaves ficam só nas variáveis da Vercel; nunca commite `.env`. Depois de mudar uma variável em Settings › Environment Variables, é preciso um novo deploy para ela valer.
