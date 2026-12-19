@@ -11,16 +11,18 @@ import {
   endAdminSession,
   isAdminEmail,
   recordAttempt,
+  requestMeta,
   requireAdmin,
   startAdminSession,
   tooManyAttempts,
 } from "@/lib/session";
 import { normalizePhone } from "@/lib/format";
-import { getSettings, isUuid, resolveBooking } from "@/lib/data";
+import { getSettings, isUuid, resolveBooking, type PaymentMethod } from "@/lib/data";
 import { cleanAnamnese, type Level } from "@/content/anamnese";
 import { TERM_VERSION, termPlainText, termVars } from "@/content/termo";
-import { isDateISO, zonedToUtc } from "@/lib/time";
-import { syncAppointment, syncBlockCreate, syncBlockDelete, syncPending, testGoogle } from "@/lib/gcal";
+import { addDays, isDateISO, zonedToUtc } from "@/lib/time";
+import { resyncAppointment, syncAppointment, syncBlockCreate, syncBlockDelete, syncPending, testGoogle } from "@/lib/gcal";
+import { notifyAdmins, pushConfigured } from "@/lib/push";
 import type { Result } from "./cliente";
 
 // ---------- Login ----------
@@ -51,10 +53,17 @@ export async function logoutAdmin() {
 
 // ---------- Agenda ----------
 
-export async function setAppointmentStatus(id: string, status: "concluido" | "faltou" | "confirmado"): Promise<Result> {
+const PAYMENTS: PaymentMethod[] = ["pix", "dinheiro", "cartao", "outro"];
+
+export async function setAppointmentStatus(
+  id: string,
+  status: "concluido" | "faltou" | "confirmado",
+  payment?: PaymentMethod | null,
+): Promise<Result> {
   const admin = await requireAdmin();
   if (!isUuid(id) || !["concluido", "faltou", "confirmado"].includes(status)) return { ok: false, error: "Inválido." };
-  await sql`update appointments set status = ${status} where id = ${id} and status <> 'cancelado'`;
+  const pay = status === "concluido" && payment && PAYMENTS.includes(payment) ? payment : null;
+  await sql`update appointments set status = ${status}, payment_method = ${pay} where id = ${id} and status <> 'cancelado'`;
   await audit(`admin:${admin.email}`, `status_${status}`, null, id);
   revalidatePath("/admin", "layout");
   return { ok: true };
@@ -111,15 +120,25 @@ export async function adminBook(input: { clientId: string; serviceId: string; ad
   return { ok: true };
 }
 
-export async function createBlock(input: { date: string; start: string; end: string; reason: string; allDay: boolean }): Promise<Result> {
+export async function createBlock(input: {
+  date: string;
+  start: string;
+  end: string;
+  reason: string;
+  allDay: boolean;
+  until?: string; // último dia, para folga de vários dias (só com allDay)
+}): Promise<Result> {
   const admin = await requireAdmin();
   if (!isDateISO(input.date)) return { ok: false, error: "Escolha o dia." };
+  const until = input.allDay && input.until && isDateISO(input.until) ? input.until : input.date;
+  if (until < input.date) return { ok: false, error: "O último dia precisa ser depois do primeiro." };
+  if (until > addDays(input.date, 120)) return { ok: false, error: "Bloqueie no máximo 120 dias de uma vez." };
   const start = input.allDay ? "00:00" : input.start;
-  const end = input.allDay ? "23:59" : input.end;
-  if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || end <= start)
+  const end = input.allDay ? "00:00" : input.end;
+  if (!input.allDay && (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || end <= start))
     return { ok: false, error: "O fim precisa ser depois do início." };
   const s = zonedToUtc(input.date, start);
-  const e = zonedToUtc(input.date, end);
+  const e = input.allDay ? zonedToUtc(addDays(until, 1), "00:00") : zonedToUtc(input.date, end);
   const [row] = await sql<{ id: string }[]>`
     insert into blocks (starts_at, ends_at, reason, created_by)
     values (${s}, ${e}, ${input.reason.trim().slice(0, 120)}, ${admin.email}) returning id`;
@@ -139,6 +158,73 @@ export async function deleteBlock(id: string): Promise<Result> {
   if (b) after(() => syncBlockDelete(b.gcal_event_id));
   revalidatePath("/admin", "layout");
   return { ok: true };
+}
+
+/** Remarcar pelo painel: pode ser fora do horário padrão, só não pode sobrepor outro atendimento. */
+export async function adminReschedule(id: string, date: string, time: string): Promise<Result> {
+  const admin = await requireAdmin();
+  if (!isUuid(id) || !isDateISO(date) || !/^\d{2}:\d{2}$/.test(time)) return { ok: false, error: "Escolha dia e horário." };
+  const [a] = await sql<{ starts_at: Date; ends_at: Date; client_id: string; status: string }[]>`
+    select starts_at, ends_at, client_id, status from appointments where id = ${id}`;
+  if (!a || a.status !== "confirmado") return { ok: false, error: "Só dá para remarcar horário confirmado." };
+  const startsAt = zonedToUtc(date, time);
+  const endsAt = new Date(startsAt.getTime() + (a.ends_at.getTime() - a.starts_at.getTime()));
+  try {
+    await sql`update appointments set starts_at = ${startsAt}, ends_at = ${endsAt}, rescheduled_at = now(), reminded_at = null where id = ${id}`;
+  } catch (err) {
+    if (String(err).includes("appointments_no_overlap")) return { ok: false, error: "Já existe um atendimento nesse horário." };
+    throw err;
+  }
+  await audit(`admin:${admin.email}`, "remarcou", a.client_id, id);
+  after(() => resyncAppointment(id));
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+/** Marca que o lembrete/pedido de avaliação foi aberto no WhatsApp. */
+export async function markSent(id: string, what: "lembrete" | "avaliacao"): Promise<Result> {
+  await requireAdmin();
+  if (!isUuid(id)) return { ok: false, error: "Inválido." };
+  if (what === "lembrete") await sql`update appointments set reminded_at = now() where id = ${id}`;
+  else await sql`update appointments set review_asked_at = now() where id = ${id}`;
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+export async function waitlistAction(id: string, action: "chamada" | "remover"): Promise<Result> {
+  await requireAdmin();
+  if (!isUuid(id)) return { ok: false, error: "Inválido." };
+  if (action === "chamada") await sql`update waitlist set contacted_at = now() where id = ${id}`;
+  else await sql`delete from waitlist where id = ${id}`;
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+// ---------- Avisos no celular (Web Push) ----------
+
+export async function pushSubscribe(sub: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<Result> {
+  const admin = await requireAdmin();
+  if (!pushConfigured()) return { ok: false, error: "Avisos ainda não configurados no servidor." };
+  const endpoint = String(sub?.endpoint ?? "");
+  if (!/^https:\/\//.test(endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return { ok: false, error: "Inscrição inválida." };
+  const { userAgent } = await requestMeta();
+  await sql`insert into push_subscriptions (endpoint, p256dh, auth, admin_email, user_agent)
+    values (${endpoint}, ${sub.keys.p256dh}, ${sub.keys.auth}, ${admin.email}, ${userAgent ?? ""})
+    on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth, admin_email = excluded.admin_email`;
+  return { ok: true };
+}
+
+export async function pushUnsubscribe(endpoint: string): Promise<Result> {
+  await requireAdmin();
+  await sql`delete from push_subscriptions where endpoint = ${String(endpoint)}`;
+  return { ok: true };
+}
+
+export async function pushTest(): Promise<Result<{ sent: number }>> {
+  await requireAdmin();
+  const r = await notifyAdmins({ title: "Avisos ligados", body: "Você vai receber aqui os novos horários e cancelamentos.", url: "/admin" });
+  if (!r.sent) return { ok: false, error: "Nenhum aparelho recebeu. Ative os avisos de novo neste celular." };
+  return { ok: true, sent: r.sent };
 }
 
 // ---------- Clientes ----------
@@ -250,9 +336,13 @@ export async function saveSettings(input: {
   min_notice_hours: number;
   max_days_ahead: number;
   cancel_limit_hours: number;
+  buffer_min: number;
+  google_review_url: string;
 }): Promise<Result> {
   await requireAdmin();
   const wa = normalizePhone(input.whatsapp);
+  const review = input.google_review_url.trim();
+  if (review && !/^https:\/\/[^\s]+$/.test(review)) return { ok: false, error: "O link de avaliação precisa começar com https://" };
   if (!wa) return { ok: false, error: "Confira o WhatsApp do estúdio com DDD." };
   const n = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
   await sql`update settings set
@@ -264,6 +354,8 @@ export async function saveSettings(input: {
     min_notice_hours = ${n(input.min_notice_hours, 0, 168)},
     max_days_ahead = ${n(input.max_days_ahead, 1, 365)},
     cancel_limit_hours = ${n(input.cancel_limit_hours, 0, 168)},
+    buffer_min = ${n(input.buffer_min, 0, 60)},
+    google_review_url = ${review.slice(0, 500)},
     updated_at = now()
     where id = 1`;
   revalidatePath("/", "layout");
@@ -280,9 +372,12 @@ export async function saveService(input: {
   sort: number;
   kind: Level;
   is_addon: boolean;
+  return_days?: number | null;
 }): Promise<Result> {
   await requireAdmin();
   const name = input.name.trim().slice(0, 80);
+  const rd = Math.round(Number(input.return_days) || 0);
+  const returnDays = !input.is_addon && rd >= 1 && rd <= 365 ? rd : null;
   const kind: Level = input.kind === "manicure" ? "manicure" : "podologia";
   const isAddon = Boolean(input.is_addon);
   const duration = Math.round(Number(input.duration_min));
@@ -295,10 +390,10 @@ export async function saveService(input: {
   if (input.id && isUuid(input.id)) {
     await sql`update services set name = ${name}, description = ${input.description.trim().slice(0, 300)},
       duration_min = ${duration}, price_cents = ${cents}, active = ${input.active}, sort = ${sort},
-      kind = ${kind}, is_addon = ${isAddon} where id = ${input.id}`;
+      kind = ${kind}, is_addon = ${isAddon}, return_days = ${returnDays} where id = ${input.id}`;
   } else {
-    await sql`insert into services (name, description, duration_min, price_cents, active, sort, kind, is_addon)
-      values (${name}, ${input.description.trim().slice(0, 300)}, ${duration}, ${cents}, ${input.active}, ${sort}, ${kind}, ${isAddon})`;
+    await sql`insert into services (name, description, duration_min, price_cents, active, sort, kind, is_addon, return_days)
+      values (${name}, ${input.description.trim().slice(0, 300)}, ${duration}, ${cents}, ${input.active}, ${sort}, ${kind}, ${isAddon}, ${returnDays})`;
   }
   revalidatePath("/", "layout");
   return { ok: true };

@@ -138,6 +138,21 @@ export async function syncAppointment(appointmentId: string): Promise<void> {
   }
 }
 
+/** Depois de remarcar: apaga o evento antigo e cria outro no horário novo. */
+export async function resyncAppointment(appointmentId: string): Promise<void> {
+  if (!gcalConfigured()) return;
+  const [a] = await sql<{ gcal_event_id: string | null }[]>`select gcal_event_id from appointments where id = ${appointmentId}`;
+  if (a?.gcal_event_id) {
+    try {
+      await deleteEvent(a.gcal_event_id);
+    } catch (err) {
+      console.error("[gcal] erro ao apagar evento remarcado", err);
+    }
+    await sql`update appointments set gcal_event_id = null where id = ${appointmentId}`;
+  }
+  await syncAppointment(appointmentId);
+}
+
 export async function syncBlockCreate(blockId: string): Promise<void> {
   if (!gcalConfigured()) return;
   const [b] = await sql<{ id: string; starts_at: Date; ends_at: Date; reason: string; gcal_event_id: string | null }[]>`

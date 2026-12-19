@@ -41,7 +41,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       </Link>
 
       <Card>
-        <h1 className="font-serif text-[2.3rem] leading-[1.05]">{c.name}</h1>
+        <h1 className="text-[1.65rem] font-semibold leading-tight">{c.name}</h1>
         <a href={waLink(c.phone, `Olá, ${firstName(c.name)}! `)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-accent underline decoration-1 underline-offset-4">
           WhatsApp {fmtPhone(c.phone)}
         </a>
@@ -63,7 +63,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-serif text-[1.6rem] leading-tight">Ficha de anamnese</h2>
+          <h2 className="text-[1.15rem] font-semibold leading-snug">Ficha de anamnese</h2>
           <Link href={`/admin/clientes/${c.id}/ficha`} className={btn.small}>
             {current ? "Atualizar ficha" : "Preencher ficha"}
           </Link>
@@ -119,7 +119,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       </section>
 
       <section>
-        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Atendimentos</h2>
+        <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Atendimentos</h2>
         {appts.length === 0 ? (
           <Card>
             <p className="text-muted">Nenhum atendimento ainda.</p>
@@ -148,7 +148,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       </section>
 
       <section>
-        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Termo e LGPD</h2>
+        <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Termo e LGPD</h2>
         <Card className="space-y-2 text-[0.95rem]">
           {consents.length ? (
             <ul className="space-y-1">

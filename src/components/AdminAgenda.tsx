@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   adminBook,
+  adminReschedule,
   cancelAppointment,
+  markSent,
   createBlock,
   deleteBlock,
   findClients,
@@ -13,9 +15,33 @@ import {
 } from "@/app/actions/admin";
 import { btn, input, label, ErrorBox } from "./ui";
 
-export function AppointmentActions({ id, status, name }: { id: string; status: string; name: string }) {
-  const [mode, setMode] = useState<"idle" | "cancel">("idle");
+const PAY: { v: "pix" | "dinheiro" | "cartao" | "outro"; l: string }[] = [
+  { v: "pix", l: "Pix" },
+  { v: "dinheiro", l: "Dinheiro" },
+  { v: "cartao", l: "Cartão" },
+  { v: "outro", l: "Outro" },
+];
+
+export function AppointmentActions({
+  id,
+  status,
+  name,
+  date,
+  time,
+  review,
+}: {
+  id: string;
+  status: string;
+  name: string;
+  date: string;
+  time: string;
+  /** link do WhatsApp para pedir avaliação (só quando há link do Google e ainda não pediu) */
+  review?: string | null;
+}) {
+  const [mode, setMode] = useState<"idle" | "cancel" | "pay" | "move">("idle");
   const [reason, setReason] = useState("");
+  const [d, setD] = useState(date);
+  const [t, setT] = useState(time);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -38,7 +64,7 @@ export function AppointmentActions({ id, status, name }: { id: string; status: s
         <label className="block text-sm font-medium" htmlFor={`r-${id}`}>
           Cancelar horário de {name}? Motivo (opcional)
         </label>
-        <input id={`r-${id}`} className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: cliente pediu para remarcar" />
+        <input id={`r-${id}`} className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: cliente pediu para cancelar" />
         <ErrorBox>{error}</ErrorBox>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btn.danger} disabled={pending} onClick={() => run(() => cancelAppointment(id, reason))}>
@@ -51,27 +77,96 @@ export function AppointmentActions({ id, status, name }: { id: string; status: s
       </div>
     );
 
+  if (mode === "pay")
+    return (
+      <div className="mt-3 space-y-2 border-t border-line pt-3">
+        <p className="text-sm font-medium">Como {name} pagou?</p>
+        <div className="grid grid-cols-4 gap-2">
+          {PAY.map((p) => (
+            <button key={p.v} type="button" className={btn.small} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "concluido", p.v))}>
+              {p.l}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className={btn.ghost} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "concluido", null))}>
+            Marcar sem registrar pagamento
+          </button>
+          <button type="button" className={btn.ghost} onClick={() => setMode("idle")}>
+            Voltar
+          </button>
+        </div>
+        <ErrorBox>{error}</ErrorBox>
+      </div>
+    );
+
+  if (mode === "move")
+    return (
+      <div className="mt-3 space-y-2 border-t border-line pt-3">
+        <p className="text-sm font-medium">Remarcar {name} para</p>
+        <div className="grid grid-cols-2 gap-2">
+          <input aria-label="Novo dia" type="date" className={input} value={d} onChange={(e) => setD(e.target.value)} />
+          <input aria-label="Novo horário" type="time" step={300} className={input} value={t} onChange={(e) => setT(e.target.value)} />
+        </div>
+        <ErrorBox>{error}</ErrorBox>
+        <div className="flex gap-2">
+          <button type="button" className={btn.primary} disabled={pending} onClick={() => run(() => adminReschedule(id, d, t))}>
+            {pending ? "Salvando…" : "Salvar novo horário"}
+          </button>
+          <button type="button" className={btn.ghost} onClick={() => setMode("idle")}>
+            Voltar
+          </button>
+        </div>
+      </div>
+    );
+
   return (
-    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3">
+    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 sm:grid-cols-4">
       {status === "confirmado" ? (
         <>
-          <button type="button" className={btn.small} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "concluido"))}>
+          <button type="button" className={btn.small} disabled={pending} onClick={() => setMode("pay")}>
             ✓ Atendida
           </button>
           <button type="button" className={btn.small} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "faltou"))}>
             Faltou
+          </button>
+          <button type="button" className={btn.small} onClick={() => setMode("move")}>
+            Remarcar
           </button>
           <button type="button" className={`${btn.small} text-alert`} onClick={() => setMode("cancel")}>
             Cancelar
           </button>
         </>
       ) : (
-        <button type="button" className={`${btn.small} col-span-3`} disabled={pending} onClick={() => run(() => setAppointmentStatus(id, "confirmado"))}>
-          Desfazer ({status === "concluido" ? "atendida" : "faltou"})
-        </button>
+        <>
+          {review ? (
+            <a
+              href={review}
+              target="_blank"
+              rel="noreferrer"
+              className={`${btn.small} col-span-2 sm:col-span-2`}
+              onClick={() =>
+                start(async () => {
+                  await markSent(id, "avaliacao");
+                  router.refresh();
+                })
+              }
+            >
+              Pedir avaliação
+            </a>
+          ) : null}
+          <button
+            type="button"
+            className={`${btn.small} ${review ? "col-span-2 sm:col-span-2" : "col-span-2 sm:col-span-4"}`}
+            disabled={pending}
+            onClick={() => run(() => setAppointmentStatus(id, "confirmado"))}
+          >
+            Desfazer ({status === "concluido" ? "atendida" : "faltou"})
+          </button>
+        </>
       )}
       {error ? (
-        <div className="col-span-3">
+        <div className="col-span-2 sm:col-span-4">
           <ErrorBox>{error}</ErrorBox>
         </div>
       ) : null}
@@ -122,6 +217,7 @@ export function DayTools({ date, services }: { date: string; services: Svc[] }) 
 function BlockForm({ date, onDone }: { date: string; onDone: () => void }) {
   const [d, setD] = useState(date);
   const [allDay, setAllDay] = useState(false);
+  const [until, setUntil] = useState("");
   const [startT, setStartT] = useState("12:00");
   const [endT, setEndT] = useState("13:00");
   const [reason, setReason] = useState("");
@@ -135,7 +231,7 @@ function BlockForm({ date, onDone }: { date: string; onDone: () => void }) {
         e.preventDefault();
         start(async () => {
           setError("");
-          const r = await createBlock({ date: d, start: startT, end: endT, reason, allDay });
+          const r = await createBlock({ date: d, start: startT, end: endT, reason, allDay, until: until || undefined });
           router.refresh();
           if (!r.ok) return setError(r.error);
           onDone();
@@ -151,9 +247,17 @@ function BlockForm({ date, onDone }: { date: string; onDone: () => void }) {
         <input id="b-date" type="date" className={input} value={d} onChange={(e) => setD(e.target.value)} required />
       </div>
       <label className="flex items-center gap-3 font-medium">
-        <input type="checkbox" className="h-5 w-5 accent-[var(--color-brand)]" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
-        Dia inteiro
+        <input type="checkbox" className="h-5 w-5 accent-[var(--color-ink)]" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+        Dia inteiro (folga, feriado, férias)
       </label>
+      {allDay ? (
+        <div>
+          <label className={label} htmlFor="b-until">
+            Até o dia (opcional, para vários dias)
+          </label>
+          <input id="b-until" type="date" className={input} value={until} min={d} onChange={(e) => setUntil(e.target.value)} />
+        </div>
+      ) : null}
       {!allDay ? (
         <div className="grid grid-cols-2 gap-2">
           <div>

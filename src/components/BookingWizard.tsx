@@ -7,14 +7,17 @@ import {
   availabilityAction,
   bookAppointment,
   checkPhone,
+  joinWaitlist,
   loginClient,
   registerClient,
+  rescheduleMyAppointment,
   saveAnamnese,
   whoAmI,
 } from "@/app/actions/cliente";
 import { AnamneseForm } from "./AnamneseForm";
 import { TermText } from "./TermText";
 import { btn, input, label, ErrorBox } from "./ui";
+import { Footprints } from "./Brand";
 import { TERM_CHECKBOX } from "@/content/termo";
 import { levelCovers, type AnamneseData, type Level } from "@/content/anamnese";
 
@@ -22,6 +25,7 @@ type Service = { id: string; name: string; description: string; duration_min: nu
 type Me = { name: string; phone: string; consent: boolean; anamneseLevel: Level | null; anamnese: AnamneseData | null } | null;
 type Studio = { studio: string; professional: string; whatsapp: string; whatsappFmt: string; address: string };
 type Step = "servico" | "horario" | "voce" | "termo" | "ficha" | "confirmar" | "pronto";
+type Reschedule = { id: string; serviceId: string; addonIds: string[]; when: string };
 
 const brl = (c: number) => (c === 0 ? "Sem custo" : (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const dur = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`);
@@ -46,18 +50,24 @@ export function BookingWizard({
   me: initialMe,
   studio,
   preselect,
+  reschedule,
 }: {
   services: Service[];
   me: Me;
   studio: Studio;
   preselect?: string;
+  /** trocar o horário de um agendamento que já existe (mesmo serviço) */
+  reschedule?: Reschedule;
 }) {
   const [me, setMe] = useState<Me>(initialMe);
   const mains = services.filter((s) => !s.is_addon);
   const extras = services.filter((s) => s.is_addon);
-  const [step, setStep] = useState<Step>("servico");
-  const [serviceId, setServiceId] = useState<string | null>(mains.some((s) => s.id === preselect) ? preselect! : null);
-  const [addonIds, setAddonIds] = useState<string[]>([]);
+  const [step, setStep] = useState<Step>(reschedule ? "horario" : "servico");
+  const [serviceId, setServiceId] = useState<string | null>(
+    reschedule ? reschedule.serviceId : mains.some((s) => s.id === preselect) ? preselect! : null,
+  );
+  const [addonIds, setAddonIds] = useState<string[]>(reschedule?.addonIds ?? []);
+  const [bookedId, setBookedId] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const main = mains.find((s) => s.id === serviceId) ?? null;
@@ -110,7 +120,13 @@ export function BookingWizard({
 
   return (
     <div>
-      {step !== "pronto" ? (
+      {reschedule && step !== "pronto" ? (
+        <Link href="/minha-conta" className={`${btn.ghost} -ml-3 mb-2`}>
+          ← Meus horários
+        </Link>
+      ) : null}
+
+      {!reschedule && step !== "pronto" ? (
         <nav aria-label="Etapas" className="mb-5">
           <ol className="flex gap-1.5">
             {visible.map((v, i) => (
@@ -125,7 +141,7 @@ export function BookingWizard({
         </nav>
       ) : null}
 
-      {step !== "servico" && step !== "pronto" ? (
+      {!reschedule && step !== "servico" && step !== "pronto" ? (
         <button type="button" onClick={back} className={`${btn.ghost} -ml-3 mb-2`}>
           ← Voltar
         </button>
@@ -133,7 +149,7 @@ export function BookingWizard({
 
       {step === "servico" && (
         <section>
-          <h1 className="font-serif text-[2.3rem] leading-[1.05]">Escolha o serviço</h1>
+          <h1 className="text-[1.65rem] font-semibold leading-tight">Escolha o serviço</h1>
           <ul className="mt-5 divide-y divide-line border-y border-line">
             {mains.map((s) => {
               const on = s.id === serviceId;
@@ -173,7 +189,7 @@ export function BookingWizard({
 
           {main && extras.length ? (
             <div className="mt-7">
-              <h2 className="font-serif text-[1.6rem] leading-tight">Quer adicionar algo?</h2>
+              <h2 className="text-[1.15rem] font-semibold leading-snug">Quer adicionar algo?</h2>
               <p className="text-[0.95rem] text-muted">Opcional. É feito no mesmo horário.</p>
               <ul className="mt-3 divide-y divide-line border-y border-line">
                 {extras.map((x) => {
@@ -234,8 +250,10 @@ export function BookingWizard({
             setDate(d);
             setTime(t);
           }}
-          onNext={() => (me ? afterIdentity(me) : setStep("voce"))}
+          onNext={() => (reschedule ? setStep("confirmar") : me ? afterIdentity(me) : setStep("voce"))}
           studioWhatsapp={studio.whatsapp}
+          rescheduleId={reschedule?.id}
+          me={me}
         />
       )}
 
@@ -260,7 +278,7 @@ export function BookingWizard({
 
       {step === "ficha" && (
         <section>
-          <h1 className="font-serif text-[2.3rem] leading-[1.05]">
+          <h1 className="text-[1.65rem] font-semibold leading-tight">
             {me?.anamneseLevel ? "Complete sua ficha" : need === "podologia" ? "Ficha de saúde dos pés" : "Ficha rápida de saúde"}
           </h1>
           <p className="mt-2 mb-5 text-muted">
@@ -291,7 +309,11 @@ export function BookingWizard({
           me={me}
           addonIds={addonIds}
           studio={studio}
-          onBooked={() => setStep("pronto")}
+          reschedule={reschedule}
+          onBooked={(id) => {
+            setBookedId(id);
+            setStep("pronto");
+          }}
           onSlotTaken={() => {
             setTime(null);
             setStep("horario");
@@ -300,7 +322,7 @@ export function BookingWizard({
       )}
 
       {step === "pronto" && service && date && time && (
-        <Done service={service} date={date} time={time} studio={studio} name={me?.name ?? ""} />
+        <Done service={service} date={date} time={time} studio={studio} name={me?.name ?? ""} appointmentId={bookedId} moved={Boolean(reschedule)} />
       )}
     </div>
   );
@@ -314,6 +336,8 @@ function SlotPicker({
   onPick,
   onNext,
   studioWhatsapp,
+  rescheduleId,
+  me,
 }: {
   service: Service;
   addonIds: string[];
@@ -322,13 +346,15 @@ function SlotPicker({
   onPick: (d: string | null, t: string | null) => void;
   onNext: () => void;
   studioWhatsapp: string;
+  rescheduleId?: string;
+  me: Me;
 }) {
-  const [days, setDays] = useState<{ date: string; times: string[] }[] | null>(null);
+  const [days, setDays] = useState<{ date: string; times: string[]; open: boolean }[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    availabilityAction(service.id, addonIds)
+    availabilityAction(service.id, addonIds, rescheduleId)
       .then((r) => {
         if (!alive) return;
         setDays(r.days);
@@ -359,7 +385,7 @@ function SlotPicker({
 
   return (
     <section>
-      <h1 className="font-serif text-[2.3rem] leading-[1.05]">Escolha dia e horário</h1>
+      <h1 className="text-[1.65rem] font-semibold leading-tight">{rescheduleId ? "Escolha o novo horário" : "Escolha dia e horário"}</h1>
       <p className="mt-1 text-muted">
         {service.name} · {dur(service.duration_min)} · {brl(service.price_cents)}
       </p>
@@ -384,6 +410,10 @@ function SlotPicker({
         </div>
       ) : null}
 
+      {days && !anyFree && !rescheduleId ? (
+        <Waitlist days={days.filter((d) => d.open).map((d) => d.date)} service={service.name} me={me} />
+      ) : null}
+
       {days && anyFree ? (
         <>
           <div className="no-scrollbar -mx-4 mt-5 flex snap-x gap-2 overflow-x-auto px-4 pb-1" role="listbox" aria-label="Dias">
@@ -391,21 +421,24 @@ function SlotPicker({
               const l = dayLabel(d.date);
               const on = d.date === date;
               const free = d.times.length > 0;
+              const full = !free && d.open;
               return (
                 <button
                   key={d.date}
                   type="button"
                   role="option"
                   aria-selected={on}
-                  aria-label={`${l.long}${free ? `, ${d.times.length} horários` : ", sem horários"}`}
-                  disabled={!free}
+                  aria-label={`${l.long}${free ? `, ${d.times.length} horários` : full ? ", lotado" : ", fechado"}`}
+                  disabled={!free && !full}
                   onClick={() => onPick(d.date, null)}
                   className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-lg border py-2.5 transition ${
                     on
                       ? "border-brand bg-brand text-white"
                       : free
                         ? "border-line bg-surface hover:border-brand"
-                        : "border-transparent bg-transparent text-muted/50 line-through"
+                        : full
+                          ? "border-dashed border-line bg-transparent text-muted"
+                          : "border-transparent bg-transparent text-muted/40"
                   }`}
                 >
                   <span className="text-xs font-medium uppercase">{l.wd}</span>
@@ -419,6 +452,7 @@ function SlotPicker({
           {date ? (
             <div className="mt-5" aria-live="polite">
               <p className="font-medium first-letter:uppercase">{dayLabel(date).long}</p>
+              {!current?.times.length ? <p className="mt-1 text-muted">Dia lotado. Entre na lista de espera e a gente te chama se abrir vaga.</p> : null}
               {periods.map((p) => (
                 <div key={p.label} className="mt-3">
                   <p className="mb-2 text-sm font-medium text-muted">{p.label}</p>
@@ -442,6 +476,8 @@ function SlotPicker({
             </div>
           ) : null}
 
+          {date && !rescheduleId ? <Waitlist key={date} days={[date]} service={service.name} me={me} highlight={!current?.times.length} /> : null}
+
           <div className="sticky bottom-0 -mx-4 mt-6 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur">
             <button type="button" className={`${btn.primary} w-full`} disabled={!date || !time} onClick={onNext}>
               {time ? `Continuar com ${time}` : "Escolha um horário"}
@@ -450,6 +486,79 @@ function SlotPicker({
         </>
       ) : null}
     </section>
+  );
+}
+
+function Waitlist({ days, service, me, highlight = false }: { days: string[]; service: string; me: Me; highlight?: boolean }) {
+  const [open, setOpen] = useState(highlight);
+  const [day, setDay] = useState(days[0] ?? "");
+  const [name, setName] = useState(me?.name ?? "");
+  const [phone, setPhone] = useState(me ? maskPhone(me.phone.slice(2)) : "");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [pending, start] = useTransition();
+  if (!days.length) return null;
+  if (done)
+    return (
+      <p className="mt-5 rounded-lg border border-line bg-surface px-4 py-3 text-[0.95rem]">
+        Pronto, você está na lista de espera de {dayLabel(day).long}. Se abrir vaga, a gente te chama no WhatsApp.
+      </p>
+    );
+  if (!open)
+    return (
+      <p className="mt-5 text-center text-[0.95rem] text-muted">
+        Nenhum horário serve?{" "}
+        <button type="button" className="text-ink underline decoration-1 underline-offset-4" onClick={() => setOpen(true)}>
+          Entrar na lista de espera
+        </button>
+      </p>
+    );
+  return (
+    <form
+      className="mt-5 space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          setError("");
+          const r = await joinWaitlist({ date: day, name, phone, serviceName: service });
+          if (!r.ok) return setError(r.error);
+          setDone(true);
+        });
+      }}
+    >
+      <p className="font-medium">Lista de espera</p>
+      <p className="text-sm text-muted">Se alguém desmarcar, a gente te chama no WhatsApp. Não precisa de senha.</p>
+      {days.length > 1 ? (
+        <div>
+          <label className={label} htmlFor="w-day">
+            Dia
+          </label>
+          <select id="w-day" className={input} value={day} onChange={(e) => setDay(e.target.value)}>
+            {days.map((d) => (
+              <option key={d} value={d}>
+                {dayLabel(d).long}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      <div>
+        <label className={label} htmlFor="w-name">
+          Seu nome
+        </label>
+        <input id="w-name" className={input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      </div>
+      <div>
+        <label className={label} htmlFor="w-phone">
+          WhatsApp com DDD
+        </label>
+        <input id="w-phone" className={input} inputMode="tel" value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} placeholder="(11) 99999-9999" />
+      </div>
+      <ErrorBox>{error}</ErrorBox>
+      <button className={`${btn.secondary} w-full`} disabled={pending}>
+        {pending ? "Enviando…" : days.length > 1 ? "Entrar na lista de espera" : `Entrar na lista de ${dayLabel(day).wd} ${dayLabel(day).day}`}
+      </button>
+    </form>
   );
 }
 
@@ -490,7 +599,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
 
   return (
     <section>
-      <h1 className="font-serif text-[2.3rem] leading-[1.05]">
+      <h1 className="text-[1.65rem] font-semibold leading-tight">
         {mode === "login" ? "Que bom te ver de novo" : mode === "register" ? "Primeira vez por aqui" : "Seus dados"}
       </h1>
       <p className="mt-1 mb-5 text-muted">
@@ -585,7 +694,7 @@ function TermStep({ studio, onDone }: { studio: Studio; onDone: () => Promise<vo
   const [pending, start] = useTransition();
   return (
     <section>
-      <h1 className="font-serif text-[2.3rem] leading-[1.05]">Termo de consentimento</h1>
+      <h1 className="text-[1.65rem] font-semibold leading-tight">Termo de consentimento</h1>
       <p className="mt-1 mb-4 text-muted">Leia com calma. Para seguir com o agendamento, é preciso aceitar.</p>
       <div className="max-h-[52vh] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface p-5" tabIndex={0}>
         <TermText studio={studio.studio} professional={studio.professional} whatsapp={studio.whatsappFmt} />
@@ -628,6 +737,7 @@ function ConfirmStep({
   me,
   addonIds,
   studio,
+  reschedule,
   onBooked,
   onSlotTaken,
 }: {
@@ -637,7 +747,8 @@ function ConfirmStep({
   me: NonNullable<Me>;
   addonIds: string[];
   studio: Studio;
-  onBooked: () => void;
+  reschedule?: Reschedule;
+  onBooked: (appointmentId: string) => void;
   onSlotTaken: () => void;
 }) {
   const [error, setError] = useState("");
@@ -645,11 +756,12 @@ function ConfirmStep({
   const taken = error.includes("ocupado");
   return (
     <section>
-      <h1 className="font-serif text-[2.3rem] leading-[1.05]">Confira e confirme</h1>
+      <h1 className="text-[1.65rem] font-semibold leading-tight">{reschedule ? "Confirme a troca" : "Confira e confirme"}</h1>
       <dl className="mt-5 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
         {[
           ["Serviço", service.name],
-          ["Quando", `${dayLabel(date).long}, às ${time}`],
+          ...(reschedule ? [["Antes", reschedule.when]] : []),
+          [reschedule ? "Novo horário" : "Quando", `${dayLabel(date).long}, às ${time}`],
           ["Duração", dur(service.duration_min)],
           ["Valor", brl(service.price_cents)],
           ["Nome", me.name],
@@ -658,7 +770,7 @@ function ConfirmStep({
         ].map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 px-4 py-3">
             <dt className="text-muted">{k}</dt>
-            <dd className="text-right font-medium first-letter:uppercase">{v}</dd>
+            <dd className={`text-right first-letter:uppercase ${k === "Antes" ? "text-muted line-through" : "font-medium"}`}>{v}</dd>
           </div>
         ))}
       </dl>
@@ -676,13 +788,18 @@ function ConfirmStep({
             disabled={pending}
             onClick={() =>
               start(async () => {
+                if (reschedule) {
+                  const r = await rescheduleMyAppointment({ appointmentId: reschedule.id, date, time });
+                  if (!r.ok) return setError(r.error);
+                  return onBooked(reschedule.id);
+                }
                 const r = await bookAppointment({ serviceId: service.id, addonIds, date, time });
                 if (!r.ok) return setError(r.error);
-                onBooked();
+                onBooked(r.appointmentId);
               })
             }
           >
-            {pending ? "Confirmando…" : "Confirmar agendamento"}
+            {pending ? "Confirmando…" : reschedule ? "Trocar horário" : "Confirmar agendamento"}
           </button>
         )}
       </div>
@@ -690,20 +807,36 @@ function ConfirmStep({
   );
 }
 
-function Done({ service, date, time, studio, name }: { service: Service; date: string; time: string; studio: Studio; name: string }) {
+function Done({
+  service,
+  date,
+  time,
+  studio,
+  name,
+  appointmentId,
+  moved,
+}: {
+  service: Service;
+  date: string;
+  time: string;
+  studio: Studio;
+  name: string;
+  appointmentId: string | null;
+  moved: boolean;
+}) {
   const start = new Date(`${date}T${time}:00-03:00`);
   const end = new Date(start.getTime() + service.duration_min * 60000);
   const g = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
     `${service.name} · ${studio.studio}`,
   )}&dates=${g(start)}/${g(end)}&location=${encodeURIComponent(studio.address)}`;
-  const msg = `Olá! Acabei de agendar ${service.name} para ${dayLabel(date).long}, às ${time}. ${name}`;
+  const msg = moved
+    ? `oi! troquei meu horário de ${service.name.toLowerCase()} para ${dayLabel(date).long}, às ${time}. ${name}`
+    : `oi! acabei de agendar ${service.name.toLowerCase()} para ${dayLabel(date).long}, às ${time}. ${name}`;
   return (
     <section className="text-center">
-      <div className="mx-auto mt-4 flex h-16 w-16 items-center justify-center rounded-full bg-brand-soft text-3xl text-brand" aria-hidden>
-        ✓
-      </div>
-      <h1 className="mt-4 font-serif text-[2.3rem] leading-[1.05]">Horário confirmado!</h1>
+      <Footprints className="mx-auto mt-6 h-8" />
+      <h1 className="mt-4 text-[1.65rem] font-semibold leading-tight">{moved ? "Horário trocado!" : "Horário confirmado!"}</h1>
       <p className="mt-2 text-lg">
         <span className="font-medium">{service.name}</span>
         <br />
@@ -711,9 +844,17 @@ function Done({ service, date, time, studio, name }: { service: Service; date: s
       </p>
       {studio.address ? <p className="mt-2 text-muted">{studio.address}</p> : null}
       <div className="mt-6 space-y-3 text-left">
-        <a className={`${btn.secondary} w-full`} href={gcal} target="_blank" rel="noreferrer">
-          Salvar na minha agenda
-        </a>
+        <p className="text-center text-sm text-muted">Salvar na agenda do celular</p>
+        <div className="grid grid-cols-2 gap-2">
+          {appointmentId ? (
+            <a className={`${btn.secondary} w-full`} href={`/api/agenda/${appointmentId}`}>
+              iPhone
+            </a>
+          ) : null}
+          <a className={`${btn.secondary} w-full ${appointmentId ? "" : "col-span-2"}`} href={gcal} target="_blank" rel="noreferrer">
+            Google Agenda
+          </a>
+        </div>
         <a className={`${btn.secondary} w-full`} href={`https://wa.me/${studio.whatsapp}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">
           Avisar o estúdio no WhatsApp
         </a>

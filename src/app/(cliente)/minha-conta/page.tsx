@@ -26,14 +26,14 @@ export default async function MinhaConta() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-serif text-[2.3rem] leading-[1.05]">Olá, {firstName(c.name)}</h1>
+        <h1 className="text-[1.65rem] font-semibold leading-tight">Olá, {firstName(c.name)}</h1>
         <Link href="/agendar" className={`${btn.primary} mt-4 w-full`}>
           Marcar novo horário
         </Link>
       </div>
 
       <section>
-        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Próximos horários</h2>
+        <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Próximos horários</h2>
         {next.length === 0 ? (
           <Card>
             <p className="text-muted">Você não tem horário marcado.</p>
@@ -44,32 +44,45 @@ export default async function MinhaConta() {
               const canCancel = a.starts_at.getTime() - now >= limitMs;
               return (
                 <li key={a.id}>
-                  <Card className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-lg font-medium first-letter:uppercase">{fmtDateLong(a.starts_at)}</p>
-                      <p className="text-lg">
-                        às <strong>{fmtTime(a.starts_at)}</strong> · {a.service_name}
-                      </p>
-                      <p className="text-sm text-muted">{brl(a.price_cents)}</p>
-                    </div>
-                    {canCancel ? (
-                      <CancelMine id={a.id} label={`${a.service_name} de ${fmtDateShort(a.starts_at)} às ${fmtTime(a.starts_at)}`} />
-                    ) : (
-                      <a className={btn.small} href={waLink(s.whatsapp, `Olá! Preciso falar sobre meu horário de ${fmtDateShort(a.starts_at)} às ${fmtTime(a.starts_at)}.`)} target="_blank" rel="noreferrer">
-                        Remarcar pelo WhatsApp
+                  <Card>
+                    <p className="text-lg font-medium first-letter:uppercase">{fmtDateLong(a.starts_at)}</p>
+                    <p className="text-lg">
+                      às <strong className="font-medium">{fmtTime(a.starts_at)}</strong> · {a.service_name}
+                    </p>
+                    <p className="text-sm text-muted">{brl(a.price_cents)}</p>
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+                      {canCancel ? (
+                        <>
+                          <Link className={btn.small} href={`/agendar?remarcar=${a.id}`}>
+                            Trocar horário
+                          </Link>
+                          <CancelMine id={a.id} label={`${a.service_name} de ${fmtDateShort(a.starts_at)} às ${fmtTime(a.starts_at)}`} />
+                        </>
+                      ) : (
+                        <a
+                          className={btn.small}
+                          href={waLink(s.whatsapp, `oi! preciso falar sobre meu horário de ${fmtDateShort(a.starts_at)} às ${fmtTime(a.starts_at)}.`)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Trocar pelo WhatsApp
+                        </a>
+                      )}
+                      <a className={btn.small} href={`/api/agenda/${a.id}`}>
+                        Salvar na agenda
                       </a>
-                    )}
+                    </div>
                   </Card>
                 </li>
               );
             })}
           </ul>
         )}
-        <p className="mt-2 text-sm text-muted">Cancelamento pelo app até {s.cancel_limit_hours}h antes do horário.</p>
+        <p className="mt-2 text-sm text-muted">Troca e cancelamento pelo app até {s.cancel_limit_hours}h antes do horário.</p>
       </section>
 
       <section>
-        <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Minha ficha de saúde</h2>
+        <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Minha ficha de saúde</h2>
         <Card>
           {an ? (
             <>
@@ -90,7 +103,7 @@ export default async function MinhaConta() {
 
       {past.length ? (
         <section>
-          <h2 className="mb-3 font-serif text-[1.6rem] leading-tight">Histórico</h2>
+          <h2 className="mb-3 text-[1.15rem] font-semibold leading-snug">Histórico</h2>
           <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
             {past.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -108,7 +121,7 @@ export default async function MinhaConta() {
       ) : null}
 
       <section className="space-y-2 text-[0.95rem] text-muted">
-        <h2 className="font-serif text-[1.6rem] leading-tight text-ink">Privacidade</h2>
+        <h2 className="text-[1.15rem] font-semibold leading-snug text-ink">Privacidade</h2>
         {consents[0] ? (
           <p>
             Você aceitou o <Link href="/termo" className="text-accent underline decoration-1 underline-offset-4">termo</Link> (versão {consents[0].term_version}) em{" "}

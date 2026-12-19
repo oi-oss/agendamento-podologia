@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { adminDay, listServices, listWorkingHours } from "@/lib/data";
+import { adminDay, getSettings, listServices, listWorkingHours, PAYMENT_LABEL, remindersFor, waitlistFor } from "@/lib/data";
 import { addDays, fmtDayISO, fmtTime, isDateISO, minutesOf, toDateISO, todayISO, weekdayOf, zonedToUtc } from "@/lib/time";
 import { brl, fmtPhone, waLink, firstName } from "@/lib/format";
 import { AlertChips, Badge, Card } from "@/components/ui";
 import { AppointmentActions, DayTools, RemoveBlock } from "@/components/AdminAgenda";
+import { SendReminder, WaitActions } from "@/components/AdminRoutine";
+import { appUrl } from "@/lib/url";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -58,7 +60,7 @@ function Nav({ prev, next, title, sub, todayHref }: { prev: string; next: string
           ‹
         </Link>
         <div className="text-center">
-          <h1 className="font-serif text-[1.9rem] leading-none first-letter:uppercase">{title}</h1>
+          <h1 className="text-[1.4rem] font-semibold leading-tight first-letter:uppercase">{title}</h1>
           {sub ? <p className="mt-1 text-[0.95rem] text-muted">{sub}</p> : null}
         </div>
         <Link href={next} className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-xl" aria-label="Próximo">
@@ -118,7 +120,7 @@ async function WeekView({ date, today }: { date: string; today: string }) {
                 className={`border-l border-line py-2 text-center ${d === today ? "bg-ink text-white" : ""}`}
               >
                 <span className="block text-[0.7rem] uppercase tracking-wide opacity-70">{WD[weekdayOf(d)]}</span>
-                <span className="font-serif text-xl leading-none">{dayNum(d)}</span>
+                <span className="text-lg font-semibold leading-none">{dayNum(d)}</span>
               </Link>
             ))}
           </div>
@@ -228,7 +230,7 @@ async function MonthView({ date, today }: { date: string; today: string }) {
                 href={`/admin?d=${d}`}
                 className={`min-h-[4.5rem] border-line p-1.5 sm:min-h-24 ${i % 7 ? "border-l" : ""} ${i >= 7 ? "border-t" : ""} ${inMonth ? "" : "opacity-40"} ${closed ? "bg-bg/60" : ""}`}
               >
-                <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full font-serif text-lg ${d === today ? "bg-ink text-white" : ""}`}>{dayNum(d)}</span>
+                <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[0.95rem] font-medium ${d === today ? "bg-ink text-white" : ""}`}>{dayNum(d)}</span>
                 {list.length ? (
                   <>
                     <span className="mt-1 flex items-center gap-1 text-[0.72rem] sm:hidden">
@@ -256,7 +258,14 @@ async function MonthView({ date, today }: { date: string; today: string }) {
 }
 
 async function DayView({ date, today }: { date: string; today: string }) {
-  const [{ items, blocks }, services, hours] = await Promise.all([adminDay(date), listServices(false), listWorkingHours()]);
+  const [{ items, blocks }, services, hours, settings, waitlist, url] = await Promise.all([
+    adminDay(date),
+    listServices(false),
+    listWorkingHours(),
+    getSettings(),
+    waitlistFor(date),
+    appUrl(),
+  ]);
   const dayHours = hours.filter((h) => h.weekday === weekdayOf(date));
   const active = items.filter((i) => i.status !== "cancelado");
 
@@ -276,12 +285,44 @@ async function DayView({ date, today }: { date: string; today: string }) {
           sub={fmtDayISO(date).split(", ")[1] ?? fmtDayISO(date)}
           todayHref={date === today ? undefined : "/admin"}
         />
-        <p className="mt-3 text-center text-[0.95rem] text-muted">
-          {dayHours.length
-            ? `Atendimento ${dayHours.map((h) => `${h.start_time}–${h.end_time}`).join(" e ")} · ${active.length} ${active.length === 1 ? "cliente" : "clientes"}`
-            : `Dia sem atendimento padrão · ${active.length} ${active.length === 1 ? "cliente" : "clientes"}`}
+        <p className="mt-3 text-center text-sm text-muted">
+          {dayHours.length ? `Atendimento ${dayHours.map((h) => `${h.start_time}–${h.end_time}`).join(" e ")}` : "Dia sem atendimento padrão"}
+          {" · "}
+          <span className="whitespace-nowrap">
+            {active.length} {active.length === 1 ? "cliente" : "clientes"}
+          </span>
         </p>
       </div>
+
+      {date === today ? <Reminders today={today} url={url} address={settings.address} /> : null}
+
+      {waitlist.length ? (
+        <Card>
+          <h2 className="text-[1.1rem] font-semibold leading-snug">Lista de espera</h2>
+          <p className="text-sm text-muted">Querem um horário neste dia. Se abrir vaga, chame pelo WhatsApp.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {waitlist.map((w) => (
+              <li key={w.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="font-medium">{w.name}</p>
+                  <p className="text-sm text-muted">
+                    {w.service_name || "Serviço não informado"} · {fmtPhone(w.phone)}
+                    {w.contacted_at ? " · chamada" : ""}
+                  </p>
+                </div>
+                <WaitActions
+                  id={w.id}
+                  contacted={Boolean(w.contacted_at)}
+                  href={waLink(
+                    w.phone,
+                    `oi, ${firstName(w.name)}! abriu um horário em ${fmtDayISO(date)}. quer marcar? é só responder aqui ou agendar pelo app: ${url}/agendar`,
+                  )}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <DayTools date={date} services={services.filter((s) => s.active).map(({ id, name, duration_min, is_addon }) => ({ id, name, duration_min, is_addon }))} />
 
@@ -318,7 +359,9 @@ async function DayView({ date, today }: { date: string; today: string }) {
                           {r.item.client_name}
                         </Link>
                         {r.item.status === "cancelado" ? <Badge>Cancelado{r.item.canceled_by === "cliente" ? " pela cliente" : ""}</Badge> : null}
-                        {r.item.status === "concluido" ? <Badge tone="ok">Atendida</Badge> : null}
+                        {r.item.status === "concluido" ? (
+                          <Badge tone="ok">Atendida{r.item.payment_method ? ` · ${PAYMENT_LABEL[r.item.payment_method]}` : ""}</Badge>
+                        ) : null}
                         {r.item.status === "faltou" ? <Badge>Faltou</Badge> : null}
                       </div>
                       <p className="text-[0.95rem] text-muted">
@@ -337,7 +380,7 @@ async function DayView({ date, today }: { date: string; today: string }) {
                       ) : null}
                       {r.item.status !== "cancelado" ? (
                         <a
-                          href={waLink(r.item.client_phone, `Olá, ${firstName(r.item.client_name)}! `)}
+                          href={waLink(r.item.client_phone, `oi, ${firstName(r.item.client_name)}! `)}
                           target="_blank"
                           rel="noreferrer"
                           className="mt-2 inline-block text-[0.95rem] text-accent underline decoration-1 underline-offset-4"
@@ -349,7 +392,21 @@ async function DayView({ date, today }: { date: string; today: string }) {
                       ) : null}
                     </div>
                   </div>
-                  <AppointmentActions id={r.item.id} status={r.item.status} name={r.item.client_name} />
+                  <AppointmentActions
+                    id={r.item.id}
+                    status={r.item.status}
+                    name={firstName(r.item.client_name)}
+                    date={toDateISO(r.item.starts_at)}
+                    time={fmtTime(r.item.starts_at)}
+                    review={
+                      r.item.status === "concluido" && settings.google_review_url && !r.item.review_asked_at
+                        ? waLink(
+                            r.item.client_phone,
+                            `oi, ${firstName(r.item.client_name)}! obrigada pela visita. se puder deixar uma avaliação, ajuda muito o meu trabalho: ${settings.google_review_url}`,
+                          )
+                        : null
+                    }
+                  />
                 </Card>
               </li>
             ),
@@ -357,5 +414,56 @@ async function DayView({ date, today }: { date: string; today: string }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Lembretes do próximo dia com atendimento (até 3 dias à frente), com mensagem pronta no WhatsApp. */
+async function Reminders({ today, url, address }: { today: string; url: string; address: string }) {
+  let target = "";
+  let list: Awaited<ReturnType<typeof remindersFor>>[number][] = [];
+  for (let i = 1; i <= 3 && !list.length; i++) {
+    target = addDays(today, i);
+    list = [...(await remindersFor(target))];
+  }
+  if (!list.length) return null;
+  const sent = list.filter((r) => r.reminded_at).length;
+  const when = target === addDays(today, 1) ? "amanhã" : fmtDayISO(target).split(",")[0];
+  return (
+    <details className="group rounded-[var(--radius-card)] border border-line bg-surface" open={sent < list.length}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
+        <span>
+          <span className="text-[1.1rem] font-semibold leading-snug">Lembrar as clientes de {when}</span>
+          <span className="block text-sm text-muted">
+            {sent} de {list.length} {list.length === 1 ? "lembrete enviado" : "lembretes enviados"}
+          </span>
+        </span>
+        <span aria-hidden className="text-muted transition group-open:rotate-180">
+          ⌄
+        </span>
+      </summary>
+      <ul className="divide-y divide-line border-t border-line px-4">
+        {list.map((r) => {
+          const msg =
+            `oi, ${firstName(r.client_name)}! passando para lembrar do seu horário ${when === "amanhã" ? "amanhã" : `na ${when}`}, ` +
+            `${fmtDayISO(target).split(", ")[1]}, às ${fmtTime(r.starts_at)}: ${r.service_name.toLowerCase()}.` +
+            (address ? ` endereço: ${address}.` : "") +
+            ` se precisar trocar ou cancelar, é por aqui: ${url}/minha-conta. até lá!`;
+          return (
+            <li key={r.id} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {fmtTime(r.starts_at)} · {r.client_name}
+                </p>
+                <p className="text-sm text-muted">
+                  {r.service_name}
+                  {r.reminded_at ? " · lembrete enviado" : ""}
+                </p>
+              </div>
+              <SendReminder id={r.id} sent={Boolean(r.reminded_at)} href={waLink(r.client_phone, msg)} />
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }

@@ -2,6 +2,7 @@ import { requireAdmin } from "@/lib/session";
 import { getSettings, pendingReviews } from "@/lib/data";
 import { logoutAdmin } from "@/app/actions/admin";
 import { AdminNav } from "@/components/AdminNav";
+import { BrandSymbol, Wordmark } from "@/components/Brand";
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
@@ -10,9 +11,12 @@ export default async function PainelLayout({ children }: { children: React.React
     <>
       <header className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
-          <div className="min-w-0">
-            <p className="truncate font-serif text-[1.3rem] leading-tight">{s.studio_name}</p>
-            <p className="truncate text-xs text-muted">{admin.email}</p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandSymbol className="h-8 w-auto shrink-0" title="" />
+            <div className="min-w-0">
+              <Wordmark className="h-[13px] w-auto" title={s.studio_name} />
+              <p className="mt-1 truncate text-xs leading-none text-muted">{admin.email}</p>
+            </div>
           </div>
           <div className="hidden md:block">
             <AdminNav pending={pending} />

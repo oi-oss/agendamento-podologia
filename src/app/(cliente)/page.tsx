@@ -9,13 +9,17 @@ export default async function Home() {
   const extras = services.filter((x) => x.is_addon);
   return (
     <div>
-      <h1 className="font-serif text-[2.7rem] leading-[1.02]">Agende seu horário</h1>
-      <p className="mt-3 text-lg text-muted">Manicure e podologia com {s.professional_name}. Escolha o serviço, o dia e o horário em menos de 2 minutos.</p>
-      <Link href="/agendar" className={`${btn.primary} mt-6 w-full`}>
-        Agendar agora
-      </Link>
+      <section className="rounded-[1.5rem] bg-marfim px-5 pt-6 pb-5">
+        {/* eslint-disable-next-line @next/next/no-img-element -- SVG da marca, leve e estático */}
+        <img src="/brand/autocuidado.svg" alt="" width={405} height={477} className="mx-auto h-48 w-auto" />
+        <h1 className="mt-5 text-[1.9rem] font-semibold leading-[1.15]">Agende seu horário</h1>
+        <p className="mt-2 text-muted">Manicure e podologia com {s.professional_name}. Escolha o serviço, o dia e o horário em menos de 2 minutos.</p>
+        <Link href="/agendar" className={`${btn.primary} mt-5 w-full`}>
+          Agendar agora
+        </Link>
+      </section>
 
-      <h2 className="mt-10 font-serif text-[1.7rem]">Serviços</h2>
+      <h2 className="mt-10 text-[1.15rem] font-semibold">Serviços</h2>
       <ul className="mt-2 divide-y divide-line border-y border-line">
         {mains.map((sv) => (
           <li key={sv.id}>

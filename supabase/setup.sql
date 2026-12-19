@@ -170,32 +170,84 @@ alter table public.appointments add column kind text not null default 'podologia
 -- serviços que compõem o horário: [{ "id": "...", "name": "...", "min": 60, "cents": 5000 }]
 alter table public.appointments add column items jsonb not null default '[]'::jsonb;
 
+-- Rotina do estúdio: intervalo entre clientes, pagamento, lembretes, retorno, avaliação,
+-- lista de espera e avisos no celular da profissional.
+
+alter table public.settings
+  add column buffer_min int not null default 10 check (buffer_min between 0 and 60),
+  add column google_review_url text not null default '';
+
+alter table public.services
+  add column return_days int check (return_days between 1 and 365);
+
+alter table public.appointments
+  add column payment_method text check (payment_method in ('pix', 'dinheiro', 'cartao', 'outro')),
+  add column reminded_at timestamptz,
+  add column review_asked_at timestamptz,
+  add column rescheduled_at timestamptz;
+
+-- Lista de espera: só nome e WhatsApp, sem dado de saúde.
+create table public.waitlist (
+  id uuid primary key default gen_random_uuid(),
+  day date not null,
+  name text not null check (length(name) between 2 and 120),
+  phone text not null check (phone ~ '^55\d{10,11}$'),
+  service_name text not null default '',
+  created_at timestamptz not null default now(),
+  contacted_at timestamptz,
+  unique (day, phone)
+);
+create index waitlist_day_idx on public.waitlist (day);
+
+-- Inscrições de notificação (Web Push) dos aparelhos da profissional.
+create table public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  admin_email text not null,
+  user_agent text not null default '',
+  created_at timestamptz not null default now()
+);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['waitlist', 'push_subscriptions'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+
 -- DADOS INICIAIS. Troque pelos reais no painel (Ajustes) ou edite aqui antes de rodar.
 -- Valores em centavos: 5000 = R$ 50,00.
 
 update public.settings set
-  studio_name = 'Paula Tomé Manicure & Podologia',
-  professional_name = 'Paula Tomé',
+  studio_name = 'Ana Paula Tomé Podologia & Manicure',
+  professional_name = 'Ana Paula Tomé',
   address = 'Rua Claudeli, 260',
   whatsapp = '5511968524596',
   slot_step_min = 30,
   min_notice_hours = 2,
   max_days_ahead = 45,
-  cancel_limit_hours = 12
+  cancel_limit_hours = 12,
+  buffer_min = 10,           -- minutos livres entre uma cliente e outra (higienização)
+  google_review_url = ''     -- link de avaliação do Google, quando o perfil existir
 where id = 1;
 
 -- kind: 'manicure' pede só a ficha curta; 'podologia' pede a ficha completa.
 -- is_addon: adicional, escolhido junto com um serviço principal.
-insert into public.services (name, description, duration_min, price_cents, kind, is_addon, sort) values
-  ('Pé', 'Cutilagem, lixamento e esmaltação dos pés.', 60, 5000, 'manicure', false, 1),
-  ('Mão', 'Cutilagem, lixamento e esmaltação das mãos.', 60, 4000, 'manicure', false, 2),
-  ('Pé e mão', 'Pé e mão no mesmo horário.', 150, 7500, 'manicure', false, 3),
-  ('Spa dos pés com massagem', 'Escalda-pés, esfoliação, hidratação e massagem relaxante.', 30, 6000, 'manicure', false, 4),
-  ('Unha encravada', 'Tratamento da unha encravada, com orientação de cuidados em casa.', 30, 8000, 'podologia', false, 5),
-  ('Colocação de órtese', 'Órtese para corrigir a curvatura da unha.', 15, 7000, 'podologia', false, 6),
-  ('Francesinha', 'Acabamento francês na esmaltação.', 10, 500, 'manicure', true, 10),
-  ('Tratamento de alta frequência', 'Para micose e verruga plantar.', 10, 1500, 'podologia', true, 11),
-  ('Jato de plasma para micose', 'Aplicação no local da micose.', 5, 2500, 'podologia', true, 12);
+-- return_days: retorno sugerido (exemplo, ajuste no painel). Vazio = sem retorno.
+insert into public.services (name, description, duration_min, price_cents, kind, is_addon, sort, return_days) values
+  ('Pé', 'Cutilagem, lixamento e esmaltação dos pés.', 60, 5000, 'manicure', false, 1, 30),
+  ('Mão', 'Cutilagem, lixamento e esmaltação das mãos.', 60, 4000, 'manicure', false, 2, 15),
+  ('Pé e mão', 'Pé e mão no mesmo horário.', 150, 7500, 'manicure', false, 3, 15),
+  ('Spa dos pés com massagem', 'Escalda-pés, esfoliação, hidratação e massagem relaxante.', 30, 6000, 'manicure', false, 4, null),
+  ('Unha encravada', 'Tratamento da unha encravada, com orientação de cuidados em casa.', 30, 8000, 'podologia', false, 5, 15),
+  ('Colocação de órtese', 'Órtese para corrigir a curvatura da unha.', 15, 7000, 'podologia', false, 6, 30),
+  ('Francesinha', 'Acabamento francês na esmaltação.', 10, 500, 'manicure', true, 10, null),
+  ('Tratamento de alta frequência', 'Para micose e verruga plantar.', 10, 1500, 'podologia', true, 11, null),
+  ('Jato de plasma para micose', 'Aplicação no local da micose.', 5, 2500, 'podologia', true, 12, null);
 
 -- Terça a sábado: 9h30–18h30, almoço travado das 12h às 12h30 (ajuste no painel)
 insert into public.working_hours (weekday, start_time, end_time)

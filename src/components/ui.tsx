@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export const btn = {
   primary:
-    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-6 py-3 text-base font-medium tracking-wide text-white transition hover:bg-black active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-35",
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-6 py-3 text-base font-medium text-white transition hover:bg-brand-dark active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-35",
   secondary:
     "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ink/25 bg-transparent px-6 py-3 text-base font-medium text-ink transition hover:border-ink disabled:opacity-40",
   ghost:
@@ -65,7 +65,7 @@ export function ErrorBox({ children }: { children: ReactNode }) {
 export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-5">
-      <h1 className="font-serif text-[2.3rem] leading-[1.05]">{children}</h1>
+      <h1 className="text-[1.65rem] font-semibold leading-tight">{children}</h1>
       {sub ? <p className="mt-1 text-muted">{sub}</p> : null}
     </div>
   );

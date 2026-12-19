@@ -15,6 +15,8 @@ export type Settings = {
   min_notice_hours: number;
   max_days_ahead: number;
   cancel_limit_hours: number;
+  buffer_min: number;
+  google_review_url: string;
 };
 
 export type Service = {
@@ -27,26 +29,28 @@ export type Service = {
   sort: number;
   kind: Level;
   is_addon: boolean;
+  return_days: number | null;
 };
 
 export type WorkingHour = { id: string; weekday: number; start_time: string; end_time: string };
 
 export async function getSettings(): Promise<Settings> {
   const [s] = await sql<Settings[]>`
-    select studio_name, professional_name, address, whatsapp, slot_step_min, min_notice_hours, max_days_ahead, cancel_limit_hours
+    select studio_name, professional_name, address, whatsapp, slot_step_min, min_notice_hours, max_days_ahead, cancel_limit_hours,
+      buffer_min, google_review_url
     from settings where id = 1`;
   return s;
 }
 
 export async function listServices(onlyActive = true): Promise<Service[]> {
   return onlyActive
-    ? sql<Service[]>`select id, name, description, duration_min, price_cents, active, sort, kind, is_addon from services where active order by sort, name`
-    : sql<Service[]>`select id, name, description, duration_min, price_cents, active, sort, kind, is_addon from services order by is_addon, active desc, sort, name`;
+    ? sql<Service[]>`select id, name, description, duration_min, price_cents, active, sort, kind, is_addon, return_days from services where active order by sort, name`
+    : sql<Service[]>`select id, name, description, duration_min, price_cents, active, sort, kind, is_addon, return_days from services order by is_addon, active desc, sort, name`;
 }
 
 export async function getService(id: string): Promise<Service | null> {
   if (!isUuid(id)) return null;
-  const [s] = await sql<Service[]>`select id, name, description, duration_min, price_cents, active, sort, kind, is_addon from services where id = ${id}`;
+  const [s] = await sql<Service[]>`select id, name, description, duration_min, price_cents, active, sort, kind, is_addon, return_days from services where id = ${id}`;
   return s ?? null;
 }
 
@@ -90,11 +94,11 @@ export async function resolveBooking(serviceId: string, addonIds: string[] = [],
   };
 }
 
-type Busy = { start: Date; end: Date };
+type Busy = { start: Date; end: Date; appt?: boolean };
 
 async function busyBetween(from: Date, to: Date, ignoreAppointmentId?: string): Promise<Busy[]> {
   const [appts, blocks, google] = await Promise.all([
-    sql<Busy[]>`select starts_at as start, ends_at as end from appointments
+    sql<Busy[]>`select starts_at as start, ends_at as end, true as appt from appointments
       where status <> 'cancelado' and starts_at < ${to} and ends_at > ${from}
       and id <> ${ignoreAppointmentId ?? "00000000-0000-0000-0000-000000000000"}`,
     sql<Busy[]>`select starts_at as start, ends_at as end from blocks where starts_at < ${to} and ends_at > ${from}`,
@@ -104,46 +108,81 @@ async function busyBetween(from: Date, to: Date, ignoreAppointmentId?: string): 
 }
 
 /**
- * Horários livres por dia para um serviço.
- * Retorna { "2026-12-18": ["09:00", "09:30", ...], ... } para cada dia do período (lista vazia = sem horário).
+ * Horários livres por dia para um serviço (com adicionais).
+ * Começos possíveis: a grade (de slot_step_min em slot_step_min) e logo depois de cada atendimento + intervalo,
+ * para não perder tempo quando o intervalo não cai redondo na grade.
+ * Entre um atendimento e outro ficam buffer_min minutos livres (higienização). Bloqueios e Google não têm intervalo.
  */
-export async function getAvailability(serviceId: string, addonIds: string[] = [], fromISO?: string, days?: number): Promise<{
-  days: { date: string; times: string[] }[];
-}> {
+export async function getAvailability(
+  serviceId: string,
+  addonIds: string[] = [],
+  fromISO?: string,
+  days?: number,
+  ignoreAppointmentId?: string,
+): Promise<{ days: { date: string; times: string[]; open: boolean }[] }> {
   const [settings, booking, hours] = await Promise.all([getSettings(), resolveBooking(serviceId, addonIds), listWorkingHours()]);
   if (!booking) return { days: [] };
   const duration = booking.minutes;
+  const gap = settings.buffer_min * 60_000;
   const start = fromISO ?? todayISO();
   const count = Math.min(days ?? settings.max_days_ahead, settings.max_days_ahead);
   const [rangeStart] = dayRange(start);
   const [, rangeEnd] = dayRange(addDays(start, count - 1));
-  const busy = await busyBetween(rangeStart, rangeEnd);
+  const busy = await busyBetween(rangeStart, rangeEnd, ignoreAppointmentId);
   const earliest = Date.now() + settings.min_notice_hours * 3600_000;
   const lastAllowed = addDays(todayISO(), settings.max_days_ahead);
+  const clash = (s: Date, e: Date) =>
+    busy.some((b) =>
+      b.appt ? b.start.getTime() - gap < e.getTime() && b.end.getTime() + gap > s.getTime() : b.start < e && b.end > s,
+    );
 
-  const out: { date: string; times: string[] }[] = [];
+  const out: { date: string; times: string[]; open: boolean }[] = [];
   for (let i = 0; i < count; i++) {
     const date = addDays(start, i);
     if (date > lastAllowed) break;
     const wd = weekdayOf(date);
-    const times: string[] = [];
-    for (const wh of hours.filter((h) => h.weekday === wd)) {
+    const [dayStart, dayEnd] = dayRange(date);
+    const times = new Set<string>();
+    const dayHours = hours.filter((h) => h.weekday === wd);
+    // dia aberto = tem expediente e não está todo bloqueado (folga, feriado)
+    const open =
+      dayHours.length > 0 &&
+      !busy.some(
+        (b) =>
+          !b.appt &&
+          b.start <= zonedToUtc(date, dayHours[0].start_time) &&
+          b.end >= zonedToUtc(date, dayHours[dayHours.length - 1].end_time),
+      );
+    for (const wh of dayHours) {
+      const startMin = minutesOf(wh.start_time);
       const endMin = minutesOf(wh.end_time);
-      for (let t = minutesOf(wh.start_time); t + duration <= endMin; t += settings.slot_step_min) {
+      const candidates = new Set<number>();
+      for (let t = startMin; t + duration <= endMin; t += settings.slot_step_min) candidates.add(t);
+      for (const b of busy) {
+        if (!b.appt || b.end < dayStart || b.end > dayEnd) continue;
+        const t = Math.round((b.end.getTime() + gap - dayStart.getTime()) / 60_000);
+        if (t >= startMin && t + duration <= endMin) candidates.add(t);
+      }
+      for (const t of candidates) {
         const s = zonedToUtc(date, hhmm(t));
         const e = new Date(s.getTime() + duration * 60_000);
-        if (s.getTime() < earliest) continue;
-        if (busy.some((b) => b.start < e && b.end > s)) continue;
-        times.push(hhmm(t));
+        if (s.getTime() < earliest || clash(s, e)) continue;
+        times.add(hhmm(t));
       }
     }
-    out.push({ date, times: [...new Set(times)].sort() });
+    out.push({ date, times: [...times].sort(), open });
   }
   return { days: out };
 }
 
-export async function isSlotAvailable(serviceId: string, addonIds: string[], dateISO: string, time: string): Promise<boolean> {
-  const { days } = await getAvailability(serviceId, addonIds, dateISO, 1);
+export async function isSlotAvailable(
+  serviceId: string,
+  addonIds: string[],
+  dateISO: string,
+  time: string,
+  ignoreAppointmentId?: string,
+): Promise<boolean> {
+  const { days } = await getAvailability(serviceId, addonIds, dateISO, 1, ignoreAppointmentId);
   return days[0]?.date === dateISO && days[0].times.includes(time);
 }
 
@@ -227,7 +266,14 @@ export type Appointment = {
   notes: string;
   gcal_event_id: string | null;
   kind: Level;
+  items: { id: string; name: string; min: number; cents: number }[];
+  payment_method: PaymentMethod | null;
+  reminded_at: Date | null;
+  review_asked_at: Date | null;
 };
+
+export type PaymentMethod = "pix" | "dinheiro" | "cartao" | "outro";
+export const PAYMENT_LABEL: Record<PaymentMethod, string> = { pix: "Pix", dinheiro: "Dinheiro", cartao: "Cartão", outro: "Outro" };
 
 type ApptRow = Omit<Appointment, "notes"> & { notes_enc: string | null };
 const decodeAppt = ({ notes_enc, ...r }: ApptRow): Appointment => ({
@@ -237,7 +283,7 @@ const decodeAppt = ({ notes_enc, ...r }: ApptRow): Appointment => ({
 
 export async function clientAppointments(clientId: string): Promise<Appointment[]> {
   const rows = await sql<ApptRow[]>`
-    select id, client_id, service_name, price_cents, starts_at, ends_at, status, created_by, canceled_by, cancel_reason, notes_enc, gcal_event_id, kind
+    select id, client_id, service_name, price_cents, starts_at, ends_at, status, created_by, canceled_by, cancel_reason, notes_enc, gcal_event_id, kind, items, payment_method, reminded_at, review_asked_at
     from appointments where client_id = ${clientId} order by starts_at desc`;
   return rows.map(decodeAppt);
 }
@@ -245,7 +291,7 @@ export async function clientAppointments(clientId: string): Promise<Appointment[
 export async function getAppointment(id: string): Promise<Appointment | null> {
   if (!isUuid(id)) return null;
   const [r] = await sql<ApptRow[]>`
-    select id, client_id, service_name, price_cents, starts_at, ends_at, status, created_by, canceled_by, cancel_reason, notes_enc, gcal_event_id, kind
+    select id, client_id, service_name, price_cents, starts_at, ends_at, status, created_by, canceled_by, cancel_reason, notes_enc, gcal_event_id, kind, items, payment_method, reminded_at, review_asked_at
     from appointments where id = ${id}`;
   return r ? decodeAppt(r) : null;
 }
@@ -266,7 +312,7 @@ export async function adminDay(dateISO: string, untilISO?: string) {
   const [, to] = dayRange(untilISO ?? dateISO);
   const rows = await sql<(ApptRow & { client_name: string; client_phone: string; data_enc: string | null; an_status: string | null; an_level: Level | null; prev: number })[]>`
     select a.id, a.client_id, a.service_name, a.price_cents, a.starts_at, a.ends_at, a.status, a.created_by, a.canceled_by, a.cancel_reason,
-           a.notes_enc, a.gcal_event_id, a.kind, c.name as client_name, c.phone as client_phone, an.data_enc, an.status as an_status, an.level as an_level,
+           a.notes_enc, a.gcal_event_id, a.kind, a.items, a.payment_method, a.reminded_at, a.review_asked_at, c.name as client_name, c.phone as client_phone, an.data_enc, an.status as an_status, an.level as an_level,
            (select count(*)::int from appointments p where p.client_id = a.client_id and p.status = 'concluido' and p.starts_at < a.starts_at) as prev
     from appointments a
     join clients c on c.id = a.client_id
@@ -312,4 +358,95 @@ export async function pendingReviews(): Promise<number> {
     select count(*)::int as n from clients c
     where (select status from anamneses x where x.client_id = c.id order by created_at desc limit 1) = 'pendente'`;
   return r.n;
+}
+
+// ---------- Lembretes, lista de espera, resumo ----------
+
+/** Atendimentos confirmados de um dia, para mandar lembrete pelo WhatsApp. */
+export async function remindersFor(dateISO: string) {
+  const [from, to] = dayRange(dateISO);
+  return sql<{ id: string; starts_at: Date; service_name: string; reminded_at: Date | null; client_name: string; client_phone: string }[]>`
+    select a.id, a.starts_at, a.service_name, a.reminded_at, c.name as client_name, c.phone as client_phone
+    from appointments a join clients c on c.id = a.client_id
+    where a.status = 'confirmado' and a.starts_at >= ${from} and a.starts_at < ${to}
+    order by a.starts_at`;
+}
+
+export type WaitItem = { id: string; day: string; name: string; phone: string; service_name: string; created_at: Date; contacted_at: Date | null };
+
+export async function waitlistFor(dateISO: string, untilISO?: string): Promise<WaitItem[]> {
+  return sql<WaitItem[]>`
+    select id, to_char(day, 'YYYY-MM-DD') as day, name, phone, service_name, created_at, contacted_at
+    from waitlist where day between ${dateISO} and ${untilISO ?? dateISO} order by day, created_at`;
+}
+
+export type MonthSummary = {
+  revenue: number;
+  byMethod: { method: PaymentMethod | null; cents: number; n: number }[];
+  done: number;
+  noShow: number;
+  canceledClient: number;
+  canceledAdmin: number;
+  newClients: number;
+  topServices: { name: string; n: number }[];
+};
+
+export async function monthSummary(monthISO: string): Promise<MonthSummary> {
+  const first = `${monthISO.slice(0, 7)}-01`;
+  const [y, m] = first.split("-").map(Number);
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const [from] = dayRange(first);
+  const [to] = dayRange(next);
+  const [[c], byMethod, top, [nc]] = await Promise.all([
+    sql<{ revenue: number; done: number; no_show: number; cx_client: number; cx_admin: number }[]>`
+      select coalesce(sum(price_cents) filter (where status = 'concluido'), 0)::int as revenue,
+             count(*) filter (where status = 'concluido')::int as done,
+             count(*) filter (where status = 'faltou')::int as no_show,
+             count(*) filter (where status = 'cancelado' and canceled_by = 'cliente')::int as cx_client,
+             count(*) filter (where status = 'cancelado' and canceled_by = 'admin')::int as cx_admin
+      from appointments where starts_at >= ${from} and starts_at < ${to}`,
+    sql<{ method: PaymentMethod | null; cents: number; n: number }[]>`
+      select payment_method as method, sum(price_cents)::int as cents, count(*)::int as n
+      from appointments where status = 'concluido' and starts_at >= ${from} and starts_at < ${to}
+      group by payment_method order by cents desc`,
+    sql<{ name: string; n: number }[]>`
+      select coalesce(items->0->>'name', service_name) as name, count(*)::int as n
+      from appointments where status = 'concluido' and starts_at >= ${from} and starts_at < ${to}
+      group by 1 order by n desc, name limit 5`,
+    sql<{ n: number }[]>`select count(*)::int as n from clients where created_at >= ${from} and created_at < ${to}`,
+  ]);
+  return {
+    revenue: c.revenue,
+    byMethod,
+    done: c.done,
+    noShow: c.no_show,
+    canceledClient: c.cx_client,
+    canceledAdmin: c.cx_admin,
+    newClients: nc.n,
+    topServices: top,
+  };
+}
+
+/**
+ * Clientes para chamar de volta, sem horário futuro marcado:
+ * "retorno" = o último serviço tem retorno sugerido e o prazo já venceu;
+ * "sumida" = sem atendimento há mais de 60 dias.
+ */
+export async function clientsToCallBack() {
+  return sql<{ id: string; name: string; phone: string; last_visit: Date; last_service: string; return_days: number | null; reason: "retorno" | "sumida" }[]>`
+    with last as (
+      select distinct on (a.client_id) a.client_id, a.starts_at, a.service_id, coalesce(a.items->0->>'name', a.service_name) as service_name
+      from appointments a where a.status = 'concluido' order by a.client_id, a.starts_at desc
+    )
+    select c.id, c.name, c.phone, l.starts_at as last_visit, l.service_name as last_service, s.return_days,
+      case when s.return_days is not null and l.starts_at + make_interval(days => s.return_days) <= now()
+                and l.starts_at > now() - interval '60 days' then 'retorno' else 'sumida' end as reason
+    from last l
+    join clients c on c.id = l.client_id
+    left join services s on s.id = l.service_id
+    where not exists (select 1 from appointments f where f.client_id = c.id and f.status = 'confirmado' and f.starts_at > now())
+      and ((s.return_days is not null and l.starts_at + make_interval(days => s.return_days) <= now())
+           or l.starts_at < now() - interval '60 days')
+    order by l.starts_at
+    limit 50`;
 }

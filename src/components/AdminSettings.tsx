@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { googleTest, saveService, saveSettings, saveWorkingHours } from "@/app/actions/admin";
+import { googleTest, pushSubscribe, pushTest, pushUnsubscribe, saveService, saveSettings, saveWorkingHours } from "@/app/actions/admin";
 import { btn, input, label, ErrorBox, Badge } from "./ui";
 
 type Settings = {
@@ -14,11 +14,13 @@ type Settings = {
   min_notice_hours: number;
   max_days_ahead: number;
   cancel_limit_hours: number;
+  buffer_min: number;
+  google_review_url: string;
 };
-type Service = { id: string; name: string; description: string; duration_min: number; price_cents: number; active: boolean; sort: number; kind: "manicure" | "podologia"; is_addon: boolean };
+type Service = { id: string; name: string; description: string; duration_min: number; price_cents: number; active: boolean; sort: number; kind: "manicure" | "podologia"; is_addon: boolean; return_days: number | null };
 
 function Saved({ show }: { show: boolean }) {
-  return show ? <span className="text-[0.95rem] text-accent underline decoration-1 underline-offset-4">✓ Salvo</span> : null;
+  return show ? <span className="text-[0.95rem] text-ink">✓ Salvo</span> : null;
 }
 
 export function SettingsForm({ initial }: { initial: Settings }) {
@@ -97,6 +99,22 @@ export function SettingsForm({ initial }: { initial: Settings }) {
           </label>
           <input id="cl" type="number" min={0} max={168} className={input} {...f("cancel_limit_hours")} />
         </div>
+        <div className="col-span-2">
+          <label className={label} htmlFor="bf">
+            Pausa entre uma cliente e outra (min)
+          </label>
+          <input id="bf" type="number" min={0} max={60} step={5} className={`${input} max-w-40`} {...f("buffer_min")} />
+          <p className="mt-1 text-sm text-muted">Tempo livre para higienizar o material. As clientes não conseguem marcar colado.</p>
+        </div>
+      </div>
+      <div>
+        <label className={label} htmlFor="gr">
+          Link de avaliação do Google (opcional)
+        </label>
+        <input id="gr" className={input} inputMode="url" placeholder="https://g.page/r/…/review" {...f("google_review_url")} />
+        <p className="mt-1 text-sm text-muted">
+          Pegue no Perfil da Empresa no Google, em “Pedir avaliações”. Com o link, aparece o botão “Pedir avaliação” depois de cada atendimento.
+        </p>
       </div>
       <ErrorBox>{error}</ErrorBox>
       <div className="flex items-center gap-3">
@@ -125,6 +143,7 @@ export function ServicesEditor({ services }: { services: Service[] }) {
                 {" · "}
                 {s.kind === "manicure" ? "manicure" : "podologia"}
                 {s.is_addon ? " · adicional" : ""}
+                {s.return_days ? ` · retorno em ${s.return_days} dias` : ""}
                 {!s.active ? " · oculto" : ""}
               </p>
             </div>
@@ -155,6 +174,7 @@ function ServiceForm({ service, onClose, nextSort = 0 }: { service?: Service; on
     sort: service?.sort ?? nextSort,
     kind: service?.kind ?? ("manicure" as "manicure" | "podologia"),
     is_addon: service?.is_addon ?? false,
+    return_days: service?.return_days ?? null,
   });
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -213,6 +233,23 @@ function ServiceForm({ service, onClose, nextSort = 0 }: { service?: Service; on
           <option value="podologia">Podologia (pede a ficha completa)</option>
         </select>
       </div>
+      {!v.is_addon ? (
+        <div>
+          <label className={label} htmlFor="svr">
+            Retorno sugerido (dias, opcional)
+          </label>
+          <input
+            id="svr"
+            type="number"
+            min={1}
+            max={365}
+            className={`${input} max-w-40`}
+            value={v.return_days ?? ""}
+            onChange={(e) => setV({ ...v, return_days: e.target.value ? Number(e.target.value) : null })}
+          />
+          <p className="mt-1 text-sm text-muted">Depois desse prazo sem voltar, a cliente aparece em Resumo › Chamar de volta.</p>
+        </div>
+      ) : null}
       <label className="flex items-center gap-3 font-medium">
         <input type="checkbox" className="h-5 w-5 accent-[var(--color-ink)]" checked={v.is_addon} onChange={(e) => setV({ ...v, is_addon: e.target.checked })} />
         É um adicional (escolhido junto com outro serviço, ex.: francesinha)
@@ -338,7 +375,101 @@ export function GoogleBox({ configured }: { configured: boolean }) {
           {pending ? "Testando…" : "Testar e sincronizar agora"}
         </button>
       ) : null}
-      {msg ? <p className={`text-[0.95rem] font-medium ${msg.ok ? "text-brand" : "text-alert"}`}>{msg.text}</p> : null}
+      {msg ? <p className={`text-[0.95rem] ${msg.ok ? "text-ink" : "text-alert"}`}>{msg.text}</p> : null}
+    </div>
+  );
+}
+
+function b64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/** Liga os avisos de agendamento neste aparelho (Web Push). */
+const noop = () => () => {};
+
+export function PushBox({ publicKey }: { publicKey: string }) {
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  if (!mounted) return <p className="text-[0.95rem] text-muted">Carregando…</p>;
+  return <PushBoxInner publicKey={publicKey} />;
+}
+
+function PushBoxInner({ publicKey }: { publicKey: string }) {
+  const supported = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const [state, setState] = useState<"idle" | "on" | "denied">(
+    supported && typeof Notification !== "undefined" && Notification.permission === "denied" ? "denied" : "idle",
+  );
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const standalone =
+    typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone);
+  const isIOS = typeof navigator !== "undefined" && /iPhone|iPad/.test(navigator.userAgent);
+
+  if (!publicKey) return <p className="text-[0.95rem] text-muted">Avisos ainda não configurados no servidor (chaves VAPID).</p>;
+
+  const enable = () =>
+    start(async () => {
+      setMsg(null);
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          setState(perm === "denied" ? "denied" : "idle");
+          return setMsg({ ok: false, text: "Sem permissão para avisos. Libere nas configurações do navegador." });
+        }
+        const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
+        const old = await reg.pushManager.getSubscription();
+        const sub = old ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) }));
+        const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+        const r = await pushSubscribe(json);
+        if (!r.ok) return setMsg({ ok: false, text: r.error });
+        setState("on");
+        const t = await pushTest();
+        setMsg(t.ok ? { ok: true, text: "Pronto. Mandamos um aviso de teste." } : { ok: false, text: t.error });
+      } catch (err) {
+        setMsg({ ok: false, text: `Não deu para ligar os avisos neste aparelho. ${err instanceof Error ? err.message : ""}` });
+      }
+    });
+
+  const disable = () =>
+    start(async () => {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) {
+        await pushUnsubscribe(sub.endpoint);
+        await sub.unsubscribe();
+      }
+      setState("idle");
+      setMsg({ ok: true, text: "Avisos desligados neste aparelho." });
+    });
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[0.95rem] text-muted">
+        Receba no celular um aviso quando uma cliente marcar, trocar ou cancelar horário, ou entrar na lista de espera. Grátis. Ligue em cada
+        aparelho que você usa.
+      </p>
+      {isIOS && !standalone ? (
+        <p className="rounded-lg border border-line bg-warn-soft px-4 py-3 text-[0.95rem] text-warn">
+          No iPhone, primeiro adicione o painel à tela de início: toque em Compartilhar › Adicionar à Tela de Início. Depois abra pelo ícone e
+          volte aqui.
+        </p>
+      ) : null}
+      {!supported ? (
+        <p className="text-[0.95rem] text-muted">Este navegador não aceita avisos.</p>
+      ) : state === "on" ? (
+        <button type="button" className={btn.secondary} disabled={pending} onClick={disable}>
+          Desligar avisos neste aparelho
+        </button>
+      ) : (
+        <button type="button" className={btn.primary} disabled={pending || state === "denied"} onClick={enable}>
+          {pending ? "Ligando…" : "Ligar avisos neste aparelho"}
+        </button>
+      )}
+      {msg ? <p className={`text-[0.95rem] ${msg.ok ? "text-ink" : "text-alert"}`}>{msg.text}</p> : null}
     </div>
   );
 }

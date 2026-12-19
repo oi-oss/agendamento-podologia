@@ -55,7 +55,7 @@ export function AnamneseForm({
       {sectionsFor(level).map((s) => (
         <fieldset key={s.id} className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
           <legend className="sr-only">{s.title}</legend>
-          <h2 className="font-serif text-[1.6rem] leading-tight">{s.title}</h2>
+          <h2 className="text-[1.15rem] font-semibold leading-snug">{s.title}</h2>
           {s.intro ? <p className="mt-1 text-[0.95rem] text-muted">{s.intro}</p> : null}
           <div className="mt-4 space-y-5">
             {s.fields.map((f) => (

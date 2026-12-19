@@ -49,7 +49,17 @@ COOKIE_SECURE=false
 ENV
 fi
 
-say "Criando a conta de teste da podóloga"
+# chaves dos avisos no celular (Web Push), se ainda não existirem
+if ! grep -q '^VAPID_PUBLIC_KEY=' .env.local; then
+  KEYS="$(npx --no-install web-push generate-vapid-keys --json)"
+  {
+    echo "VAPID_PUBLIC_KEY=$(node -e 'console.log(JSON.parse(process.argv[1]).publicKey)' "$KEYS")"
+    echo "VAPID_PRIVATE_KEY=$(node -e 'console.log(JSON.parse(process.argv[1]).privateKey)' "$KEYS")"
+    echo "VAPID_SUBJECT=mailto:avisos@example.com"
+  } >> .env.local
+fi
+
+say "Criando a conta de teste da profissional"
 curl -s -o /dev/null -X POST "$API_URL/auth/v1/admin/users" \
   -H "apikey: $SECRET_KEY" -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/json" \
   -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\",\"email_confirm\":true}" || true
@@ -60,7 +70,7 @@ npx next build >/dev/null || fail "O build falhou. Rode 'npx next build' e me ma
 IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
 printf "\n\033[1m================ PRONTO ================\033[0m\n"
 printf "Área da cliente:   http://localhost:%s\n" "$PORT"
-printf "Painel da podóloga: http://localhost:%s/admin\n" "$PORT"
+printf "Painel do estúdio:  http://localhost:%s/admin\n" "$PORT"
 printf "   e-mail: %s   senha: %s\n" "$ADMIN_EMAIL" "$ADMIN_PASSWORD"
 if [ -n "$IP" ]; then
   printf "\nNo celular (mesmo Wi-Fi): http://%s:%s\n" "$IP" "$PORT"

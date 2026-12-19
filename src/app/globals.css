@@ -1,21 +1,31 @@
 @import "tailwindcss";
 
+/* Identidade Ana Paula Tomé: Índigo como texto, Marfim como fundo.
+   Pervinca e Lagoa só em detalhes (pegadas, pontos, barras), nunca em texto pequeno. */
 @theme {
-  --color-bg: #f8f5f0;
+  --color-bg: #f3eee6;
   --color-surface: #ffffff;
-  --color-ink: #1c1917;
-  --color-muted: #7a6e66;
-  --color-line: #e8e0d5;
-  --color-brand: #1c1917;
-  --color-brand-dark: #000000;
-  --color-brand-soft: #f1eae0;
-  --color-accent: #8b5e46;
+  --color-ink: #302953;
+  --color-muted: #66627f;
+  --color-line: #e4dccf;
+  --color-brand: #302953;
+  --color-brand-dark: #221d3d;
+  --color-brand-soft: #ebeaf5;
+  --color-accent: #5d5ea3;
   --color-alert: #a3352a;
   --color-alert-soft: #f9ece8;
   --color-warn: #8a5a1f;
   --color-warn-soft: #f6eee2;
-  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+
+  --color-indigo: #302953;
+  --color-marfim: #ede6da;
+  --color-pervinca: #7477b8;
+  --color-violeta: #8574b8;
+  --color-orquidea: #9a73b6;
+  --color-ardosia: #748db7;
+  --color-lagoa: #73a2b6;
+
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   --radius-card: 1rem;
 }
 
@@ -27,18 +37,19 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 1.0625rem;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
 h1,
-h2 {
-  font-weight: 400;
-  letter-spacing: -0.01em;
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-ink) 45%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--color-pervinca) 70%, transparent);
   outline-offset: 2px;
 }
 
