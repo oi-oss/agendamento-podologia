@@ -21,4 +21,18 @@ function create() {
   });
 }
 
-export const sql: postgres.Sql = globalThis.__sql ?? (globalThis.__sql = create());
+function get(): postgres.Sql {
+  return globalThis.__sql ?? (globalThis.__sql = create());
+}
+
+// Conecta só no primeiro uso. Assim o build (que importa as rotas) não precisa das variáveis do banco.
+export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+  apply(_target, _this, args: unknown[]) {
+    return (get() as unknown as (...a: unknown[]) => unknown)(...args);
+  },
+  get(_target, prop) {
+    const real = get() as unknown as Record<PropertyKey, unknown>;
+    const value = real[prop];
+    return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(real) : value;
+  },
+}) as postgres.Sql;
