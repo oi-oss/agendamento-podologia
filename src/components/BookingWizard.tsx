@@ -15,6 +15,7 @@ import {
   whoAmI,
 } from "@/app/actions/cliente";
 import { AnamneseForm } from "./AnamneseForm";
+import { InstalarApp } from "./InstalarApp";
 import { TermText } from "./TermText";
 import { btn, input, label, ErrorBox } from "./ui";
 import { Footprints } from "./Brand";
@@ -862,6 +863,7 @@ function Done({
           Ver meus horários
         </Link>
       </div>
+      <InstalarApp titulo="Marque mais rápido com o app" className="mt-8" />
     </section>
   );
 }
