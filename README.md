@@ -12,7 +12,7 @@ Next.js 16 (Vercel) + Supabase Postgres e Auth (região São Paulo) + Google Age
 - Primeira vez: termo de consentimento obrigatório (aceite registrado com data, hora, IP, navegador, versão e hash do texto) e depois a ficha de anamnese. Sem as duas coisas o servidor recusa o agendamento.
 - "Meus horários": próximos, histórico, trocar horário e cancelar (até X horas antes), salvar na agenda do celular (.ics ou Google), atualizar ficha, sair.
 - Dia lotado: lista de espera sem login (nome e WhatsApp).
-- Instalável na tela inicial (PWA).
+- Instalável na tela inicial (PWA), com convite e vídeo para Android e iPhone na página inicial e depois do agendamento. O convite some quando o site já foi aberto como app (`src/components/InstalarApp.tsx`, vídeos em `public/instalar/`).
 
 **Profissional** (`/admin`, login por e-mail e senha no Supabase Auth)
 - Agenda em dia, semana e mês, com alertas de saúde em vermelho, selo de "primeira vez" e "ficha para revisar".

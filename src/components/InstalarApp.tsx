@@ -1,0 +1,190 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { btn, textAction } from "./ui";
+
+// Convite para instalar o app, com o vídeo da Donana.
+// Some quando o site foi aberto pelo ícone (já é app), no computador e depois de "Já instalei".
+// Vídeos e capas em public/instalar/ (só baixam quando a cliente toca em "Ver como").
+
+type Sistema = "android" | "iphone";
+type AvisoDeInstalar = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+
+const CHAVE = "ana-app-instalado";
+const VALIDADE = 180 * 24 * 60 * 60 * 1000; // depois de 6 meses o convite pode voltar
+
+const VIDEOS: Record<Sistema, { nome: string; navegador: string }> = {
+  android: { nome: "Android", navegador: "Chrome" },
+  iphone: { nome: "iPhone", navegador: "Safari" },
+};
+
+let aviso: AvisoDeInstalar | null = null; // pedido de instalação que o Chrome do Android entrega pronto
+let dispensado = false;
+const ouvintes = new Set<() => void>();
+const avisar = () => ouvintes.forEach((f) => f());
+const assinar = (f: () => void) => {
+  ouvintes.add(f);
+  return () => void ouvintes.delete(f);
+};
+
+function lembrarInstalado() {
+  dispensado = true;
+  try {
+    localStorage.setItem(CHAVE, String(Date.now()));
+  } catch {}
+  avisar();
+}
+
+// Fora do componente: o Chrome pode mandar o aviso antes de o cartão aparecer.
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    aviso = e as AvisoDeInstalar;
+    avisar();
+  });
+  window.addEventListener("appinstalled", () => {
+    aviso = null;
+    lembrarInstalado();
+  });
+}
+
+const abertoComoApp = () =>
+  window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+
+function jaInstalou() {
+  if (dispensado) return true;
+  try {
+    const t = Number(localStorage.getItem(CHAVE));
+    return t > 0 && Date.now() - t < VALIDADE;
+  } catch {
+    return false;
+  }
+}
+
+/** "fora" (não mostra) ou "sistema|navegador|instalar", como texto para o React comparar. */
+function situacao() {
+  if (abertoComoApp() || jaInstalou()) return "fora";
+  const ua = navigator.userAgent;
+  const redeSocial = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Bytedance|; wv\)/i.test(ua);
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))
+    return `iphone|${redeSocial || /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua) ? "outro" : "certo"}|`;
+  if (/Android/.test(ua))
+    return `android|${redeSocial || /Firefox|SamsungBrowser|EdgA|OPR\//.test(ua) ? "outro" : "certo"}|${aviso ? "instalar" : ""}`;
+  return "fora";
+}
+
+export function InstalarApp({ titulo = "Deixe o app no seu celular", className = "" }: { titulo?: string; className?: string }) {
+  const agora = useSyncExternalStore(assinar, situacao, () => "servidor");
+  const [aberto, setAberto] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const janela = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    // No Android o navegador divide a memória com o app: quem abre pelo ícone deixa de ver o convite no site também.
+    if (abertoComoApp()) lembrarInstalado();
+  }, []);
+  useEffect(() => {
+    if (aberto) janela.current?.showModal();
+  }, [aberto]);
+
+  if (agora === "fora") return null;
+
+  // No HTML do servidor o cartão já ocupa o lugar dele (a lista não pula); o CSS esconde no app e no computador.
+  const pronto = agora !== "servidor";
+  const [sistema, navegador, instalavel] = agora.split("|");
+  const video = pronto ? VIDEOS[sistema as Sistema] : null;
+  const outroNavegador = navegador === "outro";
+  const podeInstalar = instalavel === "instalar" && !outroNavegador;
+
+  const instalar = async () => {
+    const a = aviso;
+    if (!a) return;
+    aviso = null; // o Chrome só deixa usar cada aviso uma vez
+    avisar();
+    await a.prompt();
+    if ((await a.userChoice).outcome === "accepted") lembrarInstalado();
+  };
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2500);
+    } catch {}
+  };
+
+  const jaInstalei = (
+    <button type="button" onClick={lembrarInstalado} className={`${textAction} shrink-0 px-3 text-accent`}>
+      Já instalei
+    </button>
+  );
+  const doisBotoes = podeInstalar || outroNavegador;
+
+  return (
+    <section
+      aria-label="Instalar o app"
+      className={`rounded-[1.5rem] bg-surface p-4 text-left [@media(display-mode:standalone)]:hidden [@media(hover:hover)_and_(pointer:fine)]:hidden ${className}`}
+    >
+      <div className="flex items-center gap-3.5">
+        {/* eslint-disable-next-line @next/next/no-img-element -- ícone do app, pequeno e estático */}
+        <img src="/icons/icon-192.png" alt="" width={52} height={52} className="size-13 shrink-0 rounded-xl" />
+        <div className="min-w-0">
+          <h2 className="leading-snug text-balance">{titulo}</h2>
+          <p className="mt-0.5 text-sm text-muted">
+            {outroNavegador && video ? `Abra este site no ${video.navegador} para instalar.` : "É rapidinho, e não precisa baixar nada na loja."}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3.5 flex items-center gap-2">
+        {podeInstalar ? (
+          <button type="button" onClick={instalar} className={`${btn.primary} flex-1`}>
+            Instalar
+          </button>
+        ) : null}
+        {outroNavegador ? (
+          <button type="button" onClick={copiar} className={`${btn.primary} flex-1`}>
+            <span aria-live="polite">{copiado ? "Link copiado" : "Copiar link"}</span>
+          </button>
+        ) : null}
+        <button type="button" onClick={() => setAberto(true)} disabled={!pronto} className={`${btn.secondary} flex-1`}>
+          Ver como
+        </button>
+        {doisBotoes ? null : jaInstalei}
+      </div>
+      {doisBotoes ? <div className="-mb-2 mt-1 text-center">{jaInstalei}</div> : null}
+
+      {aberto && video ? (
+        <dialog
+          ref={janela}
+          aria-label={`Como instalar no ${video.nome}`}
+          onClose={() => setAberto(false)}
+          onClick={(e) => e.target === e.currentTarget && janela.current?.close()}
+          className="m-auto w-[min(92vw,24rem)] overflow-hidden rounded-[1.5rem] bg-bg p-0 text-ink backdrop:bg-brand-dark/70"
+        >
+          <div className="flex items-center justify-between py-1.5 pr-1.5 pl-5">
+            <p className="font-semibold">Instalar no {video.nome}</p>
+            <button type="button" onClick={() => janela.current?.close()} aria-label="Fechar" className={btn.ghost}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-5 w-5" aria-hidden>
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <video
+            src={`/instalar/${sistema}.mp4`}
+            poster={`/instalar/${sistema}.jpg`}
+            controls
+            autoPlay
+            playsInline
+            aria-label={`Vídeo com legenda: como instalar o app no ${video.nome}`}
+            className="block aspect-[9/16] max-h-[calc(100dvh-10rem)] w-full bg-marfim object-contain"
+          />
+          <div className="p-3">
+            <button type="button" onClick={lembrarInstalado} className={`${btn.secondary} w-full`}>
+              Já instalei
+            </button>
+          </div>
+        </dialog>
+      ) : null}
+    </section>
+  );
+}

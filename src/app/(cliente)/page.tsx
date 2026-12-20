@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSettings, listServices } from "@/lib/data";
 import { brl, duration } from "@/lib/format";
+import { InstalarApp } from "@/components/InstalarApp";
 import { btn } from "@/components/ui";
 
 export default async function Home() {
@@ -18,6 +19,8 @@ export default async function Home() {
           Agendar agora
         </Link>
       </section>
+
+      <InstalarApp className="mt-4" />
 
       <h2 className="mt-10 text-[1.15rem] font-semibold">Serviços</h2>
       <ul className="mt-2 divide-y divide-line border-y border-line">
