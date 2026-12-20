@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { sql } from "@/lib/db";
+import { randomInt } from "node:crypto";
 import { encryptJson, hashPin, sha256 } from "@/lib/crypto";
+import { isWeakPin } from "@/lib/pin";
 import {
   audit,
   endAdminSession,
@@ -288,7 +290,9 @@ export async function updateClientAdmin(id: string, input: { name: string; phone
 export async function resetClientPin(id: string): Promise<Result<{ pin: string }>> {
   const admin = await requireAdmin();
   if (!isUuid(id)) return { ok: false, error: "Inválido." };
-  const pin = String(Math.floor(1000 + Math.random() * 9000));
+  let pin = "";
+  do pin = String(randomInt(1000, 10000));
+  while (isWeakPin(pin));
   await sql`update clients set pin_hash = ${await hashPin(pin)}, updated_at = now() where id = ${id}`;
   await sql`delete from login_attempts where key = (select 'cli:' || phone from clients where id = ${id})`;
   await audit(`admin:${admin.email}`, "novo_codigo", id);

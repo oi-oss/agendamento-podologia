@@ -15,6 +15,7 @@ import {
   tooManyAttempts,
 } from "@/lib/session";
 import { normalizePhone } from "@/lib/format";
+import { isWeakPin, WEAK_PIN_MSG } from "@/lib/pin";
 import {
   getAvailability,
   getClient,
@@ -91,6 +92,7 @@ export async function registerClient(input: { name: string; phone: string; pin: 
   if (name.length < 3 || !name.includes(" ")) fields.name = "Escreva nome e sobrenome.";
   if (!phone) fields.phone = "Confira o número com DDD.";
   if (!PIN_RE.test(input.pin)) fields.pin = "A senha precisa ter 4 números.";
+  else if (isWeakPin(input.pin)) fields.pin = WEAK_PIN_MSG;
   if (Object.keys(fields).length) return { ok: false, error: "Confira os campos.", fields };
 
   const key = `reg:${phone}`;

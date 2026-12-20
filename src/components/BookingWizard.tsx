@@ -21,6 +21,7 @@ import { btn, input, label, ErrorBox } from "./ui";
 import { Footprints } from "./Brand";
 import { TERM_CHECKBOX } from "@/content/termo";
 import { levelCovers, type AnamneseData, type Level } from "@/content/anamnese";
+import { isWeakPin, WEAK_PIN_MSG } from "@/lib/pin";
 
 type Service = { id: string; name: string; description: string; duration_min: number; price_cents: number; kind?: Level; is_addon?: boolean };
 type Me = { name: string; phone: string; consent: boolean; anamneseLevel: Level | null; anamnese: AnamneseData | null } | null;
@@ -588,6 +589,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
         if (!r.ok) return setError(r.error);
         return onDone();
       }
+      if (isWeakPin(pin)) return setFields({ pin: WEAK_PIN_MSG });
       const r = await registerClient({ name, phone, pin });
       if (!r.ok) {
         setError(r.error);
@@ -674,7 +676,7 @@ function IdentityStep({ onDone }: { onDone: () => Promise<void> }) {
                   <li>Com ela você vê, marca e cancela seus horários.</li>
                   <li>Na próxima vez você agenda em segundos, sem preencher nada de novo.</li>
                 </ul>
-                <p className="mt-2 text-muted">Escolha 4 números fáceis de lembrar. Se esquecer, o estúdio manda uma nova pelo WhatsApp.</p>
+                <p className="mt-2 text-muted">Escolha 4 números fáceis de lembrar, sem repetir (1111) nem seguir em sequência (1234). Se esquecer, o estúdio manda uma nova pelo WhatsApp.</p>
               </div>
             ) : null}
           </div>
