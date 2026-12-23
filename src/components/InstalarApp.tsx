@@ -16,6 +16,10 @@ type AvisoDeInstalar = Event & { prompt: () => Promise<void>; userChoice: Promis
 const CHAVE = "ana-app-instalado";
 const VALIDADE = 180 * 24 * 60 * 60 * 1000; // depois de 6 meses o convite pode voltar
 
+// O Chrome só libera a instalação direta depois de um toque e uns 30 segundos na página (contam visitas anteriores).
+const LIBERACAO = 35_000;
+const ESPERA_MINIMA = 6_000;
+
 const VIDEOS: Record<Sistema, { nome: string; navegador: string }> = {
   android: { nome: "Android", navegador: "Chrome" },
   iphone: { nome: "iPhone", navegador: "Safari" },
@@ -128,6 +132,7 @@ export function InstalarApp(textos: Textos) {
 function Convite({ agora, titulo = "Deixe o app no seu celular", className = "" }: Textos & { agora: string }) {
   const [aberto, setAberto] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [espera, setEspera] = useState<"nao" | "sim" | "falhou">("nao");
   const janela = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -140,12 +145,25 @@ function Convite({ agora, titulo = "Deixe o app no seu celular", className = "" 
   const video = pronto ? VIDEOS[sistema as Sistema] : null;
   const outroNavegador = navegador === "outro";
   const podeInstalar = instalavel === "instalar";
+  const chrome = sistema === "android" && !outroNavegador;
+  const preparando = espera === "sim" && !podeInstalar;
 
-  // "Instalar" aparece em todo celular. O Chrome só libera a instalação direta depois de um toque e uns 30 segundos
-  // na página, e o iPhone nunca libera: nesses casos o botão abre o vídeo com o passo a passo.
+  useEffect(() => {
+    if (!preparando) return;
+    const t = setTimeout(() => setEspera("falhou"), Math.max(ESPERA_MINIMA, LIBERACAO - performance.now()));
+    return () => clearTimeout(t);
+  }, [preparando]);
+
+  // "Instalar" aparece em todo celular. No Chrome do Android instala direto e, se ainda não foi liberado, espera.
+  // O iPhone nunca libera (e o Chrome às vezes também não): aí o botão abre o vídeo com o passo a passo.
   const instalar = async () => {
     const a = aviso;
-    if (!a) return setAberto(true);
+    if (!a) {
+      if (chrome && espera === "nao") setEspera("sim");
+      else if (!preparando) setAberto(true);
+      return;
+    }
+    setEspera("nao");
     aviso = null; // o Chrome só deixa usar cada aviso uma vez
     avisar();
     await a.prompt();
@@ -164,7 +182,19 @@ function Convite({ agora, titulo = "Deixe o app no seu celular", className = "" 
       Já instalei
     </button>
   );
-  const doisBotoes = podeInstalar || outroNavegador;
+  const doisBotoes = podeInstalar || outroNavegador || (chrome && espera !== "falhou");
+  const texto =
+    outroNavegador && video
+      ? `Abra este site no ${video.navegador} para instalar.`
+      : podeInstalar && espera === "sim"
+        ? "Tudo pronto! Toque em Instalar agora."
+        : preparando
+          ? "O Chrome libera em até 30 segundos. Fique nesta página."
+          : chrome && espera === "falhou" && !podeInstalar
+            ? "O Chrome não liberou desta vez. O vídeo mostra como instalar."
+            : chrome
+              ? "É rapidinho, e não precisa baixar nada na loja."
+              : "O vídeo mostra como. Não precisa baixar nada na loja.";
 
   return (
     <section
@@ -177,12 +207,8 @@ function Convite({ agora, titulo = "Deixe o app no seu celular", className = "" 
         <img src="/icons/icon-192.png" alt="" width={52} height={52} className="size-13 shrink-0 rounded-xl" />
         <div className="min-w-0">
           <h2 className="leading-snug text-balance">{titulo}</h2>
-          <p className="mt-0.5 text-sm text-muted">
-            {outroNavegador && video
-              ? `Abra este site no ${video.navegador} para instalar.`
-              : podeInstalar
-                ? "É rapidinho, e não precisa baixar nada na loja."
-                : "O vídeo mostra como. Não precisa baixar nada na loja."}
+          <p aria-live="polite" className="mt-0.5 text-sm text-muted">
+            {texto}
           </p>
         </div>
       </div>
@@ -193,12 +219,23 @@ function Convite({ agora, titulo = "Deixe o app no seu celular", className = "" 
             <span aria-live="polite">{copiado ? "Link copiado" : "Copiar link"}</span>
           </button>
         ) : (
-          <button type="button" onClick={instalar} className={`${btn.primary} flex-1`}>
-            Instalar
+          <button type="button" onClick={instalar} aria-disabled={preparando} className={`${btn.primary} flex-1 aria-disabled:opacity-60`}>
+            {preparando ? (
+              <>
+                <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-white/35 border-t-white motion-reduce:animate-none" />
+                Preparando…
+              </>
+            ) : espera === "falhou" && !podeInstalar ? (
+              "Ver como instalar"
+            ) : espera === "sim" ? (
+              "Instalar agora"
+            ) : (
+              "Instalar"
+            )}
           </button>
         )}
         {doisBotoes ? (
-          <button type="button" onClick={() => setAberto(true)} className={`${btn.secondary} flex-1`}>
+          <button type="button" onClick={() => setAberto(true)} className={`${btn.secondary} ${espera === "sim" ? "shrink-0" : "flex-1"}`}>
             Ver como
           </button>
         ) : null}
