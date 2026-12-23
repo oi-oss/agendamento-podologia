@@ -3,6 +3,7 @@ import { getSettings } from "@/lib/data";
 import { getClientId } from "@/lib/session";
 import { fmtPhone, waLink } from "@/lib/format";
 import { BrandSymbol, Wordmark } from "@/components/Brand";
+import { MostrarInstalar } from "@/components/InstalarApp";
 
 export default async function ClienteLayout({ children }: LayoutProps<"/">) {
   const [s, clientId] = await Promise.all([getSettings(), getClientId()]);
@@ -35,6 +36,7 @@ export default async function ClienteLayout({ children }: LayoutProps<"/">) {
             Termo e privacidade
           </Link>
         </p>
+        <MostrarInstalar />
       </footer>
     </>
   );
