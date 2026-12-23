@@ -1,10 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { btn, textAction } from "./ui";
 
 // Convite para instalar o app, com o vídeo da Donana.
 // Some quando o site foi aberto pelo ícone (já é app), no computador e depois de "Já instalei".
+// Nesse último caso o rodapé ganha "Instalar o app no celular", que traz o convite de volta (o site não fica
+// sabendo quando alguém desinstala o app).
 // Vídeos e capas em public/instalar/ (só baixam quando a cliente abre o passo a passo).
 
 type Sistema = "android" | "iphone";
@@ -31,6 +34,14 @@ function lembrarInstalado() {
   dispensado = true;
   try {
     localStorage.setItem(CHAVE, String(Date.now()));
+  } catch {}
+  avisar();
+}
+
+function mostrarDeNovo() {
+  dispensado = false;
+  try {
+    localStorage.removeItem(CHAVE);
   } catch {}
   avisar();
 }
@@ -62,8 +73,10 @@ function jaInstalou() {
 }
 
 /** "fora" (não mostra) ou "sistema|navegador|instalar", como texto para o React comparar. */
-function situacao() {
-  if (abertoComoApp() || jaInstalou()) return "fora";
+const situacao = () => (jaInstalou() ? "fora" : aparelho());
+
+function aparelho() {
+  if (abertoComoApp()) return "fora";
   const ua = navigator.userAgent;
   const redeSocial = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Bytedance|; wv\)/i.test(ua);
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))
@@ -76,21 +89,50 @@ function situacao() {
   return "fora";
 }
 
-export function InstalarApp({ titulo = "Deixe o app no seu celular", className = "" }: { titulo?: string; className?: string }) {
+/** Link do rodapé: só aparece no celular, para quem já dispensou o convite. */
+export function MostrarInstalar() {
+  const router = useRouter();
+  const mostra = useSyncExternalStore(assinar, () => jaInstalou() && aparelho() !== "fora", () => false);
+  if (!mostra) return null;
+
+  const reabrir = () => {
+    mostrarDeNovo();
+    // Espera o convite voltar para a tela. Nas páginas que não têm o convite, leva para a primeira.
+    requestAnimationFrame(() => {
+      const convite = document.getElementById("instalar");
+      if (convite) convite.scrollIntoView({ block: "center" });
+      else router.push("/#instalar");
+    });
+  };
+  return (
+    <p>
+      <button type="button" onClick={reabrir} className={`${textAction} text-accent`}>
+        Instalar o app no celular
+      </button>
+    </p>
+  );
+}
+
+type Textos = { titulo?: string; className?: string };
+
+export function InstalarApp(textos: Textos) {
   const agora = useSyncExternalStore(assinar, situacao, () => "servidor");
+  useEffect(() => {
+    // No Android o navegador divide a memória com o app: quem abre pelo ícone deixa de ver o convite no site também.
+    if (abertoComoApp()) lembrarInstalado();
+  }, []);
+  // O convite é um componente à parte para voltar sempre do zero, com a janela do vídeo fechada.
+  return agora === "fora" ? null : <Convite agora={agora} {...textos} />;
+}
+
+function Convite({ agora, titulo = "Deixe o app no seu celular", className = "" }: Textos & { agora: string }) {
   const [aberto, setAberto] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const janela = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    // No Android o navegador divide a memória com o app: quem abre pelo ícone deixa de ver o convite no site também.
-    if (abertoComoApp()) lembrarInstalado();
-  }, []);
-  useEffect(() => {
     if (aberto) janela.current?.showModal();
   }, [aberto]);
-
-  if (agora === "fora") return null;
 
   // No HTML do servidor o cartão já ocupa o lugar dele (a lista não pula); o CSS esconde no app e no computador.
   const pronto = agora !== "servidor";
@@ -126,8 +168,9 @@ export function InstalarApp({ titulo = "Deixe o app no seu celular", className =
 
   return (
     <section
+      id="instalar"
       aria-label="Instalar o app"
-      className={`rounded-[1.5rem] bg-surface p-4 text-left [@media(display-mode:standalone)]:hidden [@media(hover:hover)_and_(pointer:fine)]:hidden ${className}`}
+      className={`scroll-mt-20 rounded-[1.5rem] bg-surface p-4 text-left [@media(display-mode:standalone)]:hidden [@media(hover:hover)_and_(pointer:fine)]:hidden ${className}`}
     >
       <div className="flex items-center gap-3.5">
         {/* eslint-disable-next-line @next/next/no-img-element -- ícone do app, pequeno e estático */}
