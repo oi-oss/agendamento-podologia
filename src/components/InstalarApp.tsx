@@ -5,7 +5,7 @@ import { btn, textAction } from "./ui";
 
 // Convite para instalar o app, com o vídeo da Donana.
 // Some quando o site foi aberto pelo ícone (já é app), no computador e depois de "Já instalei".
-// Vídeos e capas em public/instalar/ (só baixam quando a cliente toca em "Ver como").
+// Vídeos e capas em public/instalar/ (só baixam quando a cliente abre o passo a passo).
 
 type Sistema = "android" | "iphone";
 type AvisoDeInstalar = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -69,7 +69,10 @@ function situacao() {
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))
     return `iphone|${redeSocial || /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua) ? "outro" : "certo"}|`;
   if (/Android/.test(ua))
-    return `android|${redeSocial || /Firefox|SamsungBrowser|EdgA|OPR\//.test(ua) ? "outro" : "certo"}|${aviso ? "instalar" : ""}`;
+    // Se o navegador entregou o pedido de instalação (Samsung e Edge também podem), ele serve, seja qual for.
+    return aviso
+      ? "android|certo|instalar"
+      : `android|${redeSocial || /Firefox|SamsungBrowser|EdgA|OPR\//.test(ua) ? "outro" : "certo"}|`;
   return "fora";
 }
 
@@ -94,11 +97,13 @@ export function InstalarApp({ titulo = "Deixe o app no seu celular", className =
   const [sistema, navegador, instalavel] = agora.split("|");
   const video = pronto ? VIDEOS[sistema as Sistema] : null;
   const outroNavegador = navegador === "outro";
-  const podeInstalar = instalavel === "instalar" && !outroNavegador;
+  const podeInstalar = instalavel === "instalar";
 
+  // "Instalar" aparece em todo celular. O Chrome só libera a instalação direta depois de um toque e uns 30 segundos
+  // na página, e o iPhone nunca libera: nesses casos o botão abre o vídeo com o passo a passo.
   const instalar = async () => {
     const a = aviso;
-    if (!a) return;
+    if (!a) return setAberto(true);
     aviso = null; // o Chrome só deixa usar cada aviso uma vez
     avisar();
     await a.prompt();
@@ -130,25 +135,30 @@ export function InstalarApp({ titulo = "Deixe o app no seu celular", className =
         <div className="min-w-0">
           <h2 className="leading-snug text-balance">{titulo}</h2>
           <p className="mt-0.5 text-sm text-muted">
-            {outroNavegador && video ? `Abra este site no ${video.navegador} para instalar.` : "É rapidinho, e não precisa baixar nada na loja."}
+            {outroNavegador && video
+              ? `Abra este site no ${video.navegador} para instalar.`
+              : podeInstalar
+                ? "É rapidinho, e não precisa baixar nada na loja."
+                : "O vídeo mostra como. Não precisa baixar nada na loja."}
           </p>
         </div>
       </div>
 
       <div className="mt-3.5 flex items-center gap-2">
-        {podeInstalar ? (
-          <button type="button" onClick={instalar} className={`${btn.primary} flex-1`}>
-            Instalar
-          </button>
-        ) : null}
         {outroNavegador ? (
           <button type="button" onClick={copiar} className={`${btn.primary} flex-1`}>
             <span aria-live="polite">{copiado ? "Link copiado" : "Copiar link"}</span>
           </button>
+        ) : (
+          <button type="button" onClick={instalar} className={`${btn.primary} flex-1`}>
+            Instalar
+          </button>
+        )}
+        {doisBotoes ? (
+          <button type="button" onClick={() => setAberto(true)} className={`${btn.secondary} flex-1`}>
+            Ver como
+          </button>
         ) : null}
-        <button type="button" onClick={() => setAberto(true)} disabled={!pronto} className={`${btn.secondary} flex-1`}>
-          Ver como
-        </button>
         {doisBotoes ? null : jaInstalei}
       </div>
       {doisBotoes ? <div className="-mb-2 mt-1 text-center">{jaInstalei}</div> : null}
@@ -179,9 +189,15 @@ export function InstalarApp({ titulo = "Deixe o app no seu celular", className =
             className="block aspect-[9/16] max-h-[calc(100dvh-10rem)] w-full bg-marfim object-contain"
           />
           <div className="p-3">
-            <button type="button" onClick={lembrarInstalado} className={`${btn.secondary} w-full`}>
-              Já instalei
-            </button>
+            {podeInstalar ? (
+              <button type="button" onClick={instalar} className={`${btn.primary} w-full`}>
+                Instalar agora
+              </button>
+            ) : (
+              <button type="button" onClick={lembrarInstalado} className={`${btn.secondary} w-full`}>
+                Já instalei
+              </button>
+            )}
           </div>
         </dialog>
       ) : null}
